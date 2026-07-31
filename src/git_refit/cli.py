@@ -8,6 +8,7 @@ import click
 from . import __version__
 from . import analyze as analyze_mod
 from . import config as config_mod
+from . import pipeline as pipeline_mod
 from . import verify as verify_mod
 
 
@@ -19,6 +20,47 @@ def main() -> None:
     Every subcommand that rewrites history says so in its help text.
     Nothing is ever pushed automatically.
     """
+
+
+@main.command()
+@click.argument("config_file", type=click.Path(exists=True, path_type=Path))
+@click.option("--yes", is_flag=True, help="Skip the confirmation prompt.")
+def run(config_file: Path, yes: bool) -> None:
+    """Run the full migration described by CONFIG_FILE.
+
+    REWRITES ALL HISTORY of a fresh mirror clone (the source repository is
+    never modified). Nothing is pushed automatically."""
+    cfg = config_mod.load_config(config_file)
+    click.echo(f"About to mirror and REWRITE ALL HISTORY of: {cfg.source}")
+    if cfg.lfs.track:
+        click.echo(f"  LFS tracking: {', '.join(cfg.lfs.track)}")
+    if not yes:
+        reply = click.prompt(
+            f"Type the output name to confirm ({cfg.output})")
+        if reply != cfg.output:
+            raise click.ClickException("confirmation did not match — aborting")
+    try:
+        report = pipeline_mod.run_migration(cfg, Path.cwd(), log=click.echo)
+    except pipeline_mod.RefitError as exc:
+        raise click.ClickException(str(exc))
+    before = report.size_before["disk_bytes"]
+    after = report.size_after["disk_bytes"]
+    click.echo(f"\nRewritten mirror: {report.output}")
+    click.echo(f"Artifacts:        {report.artifacts}")
+    click.echo(f"On-disk size:     {before} -> {after} bytes")
+    if not report.ok:
+        click.echo("\nVERIFICATION FAILED — do NOT publish this mirror. "
+                   "Findings are listed in report.json; investigate with "
+                   "'git-refit diagnose'.", err=True)
+        raise SystemExit(1)
+    click.echo(
+        "\nAll commit SHAs changed — collaborators must re-clone, not pull.\n"
+        "To publish to a NEW remote:\n"
+        "  git remote add newremote <new-url>\n"
+        "  git push --mirror newremote\n"
+        "  git lfs push --all newremote\n"
+        "Pushing back to the ORIGINAL remote requires force-push rights and "
+        "coordination.")
 
 
 @main.command()
