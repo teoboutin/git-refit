@@ -67,6 +67,16 @@ the objects `lfs push --all` already uploaded. It is safe ONLY after
 before overwriting an existing repo, and run housekeeping afterwards to
 reclaim space.
 
+Troubleshooting large pushes over HTTPS: if the pack uploads to 100% and
+the push then dies with `curl 18 transfer closed with outstanding read
+data remaining`, a proxy/load balancer killed the connection while GitLab
+was silently processing the received pack (this scales with object and
+ref count, not upload speed — `http.postBuffer` will not help). First run
+`git ls-remote` — the push often completed server-side anyway. Otherwise
+push over SSH (no HTTP proxy timeout), or split the transaction: push
+`master` first, then `refs/heads/*`, then `refs/tags/*`, then a final
+`--mirror` to delete stale remote refs.
+
 ## Development
 
     .venv/bin/pip install -e '.[dev]'
