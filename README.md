@@ -57,18 +57,23 @@ Other subcommands: `analyze` (largest blobs), `verify` (re-run the checks),
     git -C <output> remote add newremote <url>
     git-refit publish <output> newremote
 
-`publish` force-overwrites the remote with the sequence that survives
-fragile GitLab installations (proxy response timeouts, tight Gitaly
-storage, LFS pre-push hook stalls):
+`publish` pushes with the sequence that survives fragile GitLab
+installations (proxy response timeouts, tight Gitaly storage, LFS
+pre-push hook stalls). By default it is non-destructive — create and
+fast-forward only, for a fresh empty remote. Overwriting a remote that
+already has history needs `--force`, which also enables the final
+stale-ref deletion pass:
 
 1. `git lfs push --all` FIRST — no one can clone pointers whose content
    isn't uploaded, and the big bytes go to LFS storage before any large
    git transaction starts.
-2. Branches, then tags, force-pushed in batches (`--batch-size`, default
-   30) so each server-side transaction stays small; a failed batch is
+2. Branches, then tags, pushed in batches (`--batch-size`, default 30)
+   so each server-side transaction stays small; a failed batch is
    retried ref-by-ref to isolate rejected refs.
-3. Local `refs/remotes/*` tracking refs are deleted, then a final
-   `git push --mirror` removes stale remote refs.
+3. With `--force` only: local `refs/remotes/*` tracking refs are
+   deleted, then a final `git push --mirror` removes stale remote refs
+   (`--mirror` inherently forces, so this pass never runs without
+   `--force`).
 4. The remote's heads/tags are verified against the local mirror.
 
 All pushes use `--no-verify`: the git-lfs pre-push hook installed by

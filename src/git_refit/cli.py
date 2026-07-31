@@ -185,23 +185,35 @@ def diagnose(repo: Path, shas: "tuple[str, ...]") -> None:
     show_default=True,
     help="Refs per push transaction (keep small on fragile servers).",
 )
+@click.option(
+    "--force",
+    is_flag=True,
+    help="Force-overwrite existing remote refs and delete stale ones "
+    "(final --mirror pass). Without it, pushes are create/fast-forward "
+    "only — suitable for a fresh, empty remote.",
+)
 @click.option("--yes", is_flag=True, help="Skip the confirmation prompt.")
-def publish(repo: Path, remote: str, batch_size: int, yes: bool) -> None:
+def publish(repo: Path, remote: str, batch_size: int, force: bool, yes: bool) -> None:
     """Publish REPO to the configured REMOTE, robustly.
 
-    FORCE-OVERWRITES the remote: LFS objects first, then branches and tags
-    in small batches (each an isolated server transaction), then a final
-    --mirror that deletes stale remote refs, then verification. All pushes
-    skip the git-lfs pre-push hook (--no-verify), which would otherwise
-    silently re-scan all history."""
+    LFS objects first, then branches and tags in small batches (each an
+    isolated server transaction), then verification. With --force, a final
+    --mirror pass also overwrites diverged refs and deletes stale remote
+    refs. All pushes skip the git-lfs pre-push hook (--no-verify), which
+    would otherwise silently re-scan all history."""
     if not yes:
-        reply = click.prompt(
-            f"This FORCE-OVERWRITES remote '{remote}'. Type the remote name to confirm"
+        action = (
+            f"This FORCE-OVERWRITES remote '{remote}'"
+            if force
+            else f"Publish to remote '{remote}' (create/fast-forward only)"
         )
+        reply = click.prompt(f"{action}. Type the remote name to confirm")
         if reply != remote:
             raise click.ClickException("confirmation did not match — aborting")
     try:
-        result = publish_mod.publish(repo, remote, batch_size=batch_size, log=click.echo)
+        result = publish_mod.publish(
+            repo, remote, batch_size=batch_size, force=force, log=click.echo
+        )
     except gitutil.GitError as exc:
         raise click.ClickException(str(exc)) from exc
     click.echo(

@@ -39,6 +39,37 @@ def test_chunks() -> None:
     assert list(publish._chunks([], 3)) == []
 
 
+def test_publish_to_empty_remote_without_force(fixture_repo: FixtureManifest) -> None:
+    m = fixture_repo
+    work = _migrated_mirror(m, "pub0.git")
+    target = m.workdir / "empty.git"
+    gitutil.run_git(None, "init", "--bare", "-q", str(target))
+    gitutil.run_git(work, "remote", "add", "gitlab", str(target))
+
+    result = publish.publish(work, "gitlab", batch_size=2, log=lambda s: None)
+
+    assert result.ok and result.failed_refs == [] and result.mismatches == []
+    assert _refs(target, "refs/heads", "refs/tags") == _refs(work, "refs/heads", "refs/tags")
+    assert sum(1 for f in (target / "lfs" / "objects").rglob("*") if f.is_file()) >= 3
+
+
+def test_publish_without_force_rejects_existing_history(fixture_repo: FixtureManifest) -> None:
+    m = fixture_repo
+    work = _migrated_mirror(m, "pub5.git")
+    target = _gitlab_double(m, "gitlab5.git")  # already holds the old push
+    gitutil.run_git(work, "remote", "add", "gitlab", str(target))
+
+    result = publish.publish(work, "gitlab", batch_size=2, log=lambda s: None)
+
+    assert not result.ok
+    # rewritten history is unrelated -> every existing ref is non-fast-forward
+    assert "refs/heads/main" in result.failed_refs
+    # the old remote refs were left untouched
+    old_main = gitutil.git_out(m.mirror, "rev-parse", "refs/heads/main")
+    assert gitutil.git_out(target, "rev-parse", "refs/heads/main") == old_main
+    assert _refs(target, "refs/tlpr") != ""  # no stale-ref deletion without force
+
+
 def test_publish_end_to_end(fixture_repo: FixtureManifest) -> None:
     m = fixture_repo
     work = _migrated_mirror(m, "pub.git")
@@ -48,7 +79,7 @@ def test_publish_end_to_end(fixture_repo: FixtureManifest) -> None:
     head = gitutil.git_out(work, "rev-parse", "refs/heads/main")
     gitutil.run_git(work, "update-ref", "refs/remotes/gitlab/junk", head)
 
-    result = publish.publish(work, "gitlab", batch_size=2, log=lambda s: None)
+    result = publish.publish(work, "gitlab", batch_size=2, force=True, log=lambda s: None)
 
     assert result.ok
     assert result.failed_refs == [] and result.mismatches == []
@@ -77,7 +108,7 @@ def test_publish_isolates_rejected_refs(fixture_repo: FixtureManifest) -> None:
     hook.write_text('#!/bin/sh\ncase "$1" in */reject-me) exit 1;; esac\nexit 0\n')
     hook.chmod(0o755)
 
-    result = publish.publish(work, "gitlab", batch_size=2, log=lambda s: None)
+    result = publish.publish(work, "gitlab", batch_size=2, force=True, log=lambda s: None)
 
     assert not result.ok
     assert result.failed_refs == ["refs/heads/reject-me"]
@@ -95,7 +126,7 @@ def test_publish_cli_confirmation_and_run(fixture_repo: FixtureManifest) -> None
     mismatch = CliRunner().invoke(main, ["publish", str(work), "gitlab"], input="wrong\n")
     assert mismatch.exit_code != 0
 
-    result = CliRunner().invoke(main, ["publish", str(work), "gitlab", "--yes"])
+    result = CliRunner().invoke(main, ["publish", str(work), "gitlab", "--force", "--yes"])
     assert result.exit_code == 0, result.output
     assert "OK" in result.output
 

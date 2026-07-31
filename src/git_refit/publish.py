@@ -7,13 +7,19 @@ stalls):
 1. LFS objects first ('git lfs push --all') — nobody can clone pointers
    whose content is missing, and the big bytes go to LFS storage before
    any large git transaction starts.
-2. Branches, then tags, force-pushed in small batches so each server-side
+2. Branches, then tags, pushed in small batches so each server-side
    transaction stays under proxy timeouts and Gitaly quarantine limits.
    A failed batch is retried ref-by-ref to isolate the culprits.
-3. Local remote-tracking refs are deleted (a --mirror push would try to
-   push them and GitLab denies hidden refs).
-4. A final 'git push --mirror' deletes stale remote refs.
-5. The remote's heads/tags are verified against the local mirror.
+3. With force=True only: local remote-tracking refs are deleted (a
+   --mirror push would try to push them and GitLab denies hidden refs),
+   then a final 'git push --mirror' deletes stale remote refs.
+4. The remote's heads/tags are verified against the local mirror.
+
+By default nothing is forced or deleted (suitable for a fresh, empty
+remote): pushes are create/fast-forward only, and the --mirror pass is
+skipped entirely because 'git push --mirror' inherently force-updates
+and deletes. Publishing over a remote that already has (unrelated)
+history requires force=True.
 
 All git pushes use --no-verify: the git-lfs pre-push hook re-scans the
 entire history on every push (it looks like a hang), and step 1 already
@@ -54,11 +60,14 @@ def _list_refs(repo: Path, namespace: str) -> List[str]:
     return out.splitlines() if out else []
 
 
-def _push_refs(repo: Path, url: str, refs: List[str], log: Callable[[str], None]) -> List[str]:
-    """Force-push refs to url, hooks skipped. Returns the refs that were
+def _push_refs(
+    repo: Path, url: str, refs: List[str], log: Callable[[str], None], force: bool
+) -> List[str]:
+    """Push refs to url, hooks skipped. Returns the refs that were
     rejected; a failed multi-ref batch is retried one ref at a time so a
     single bad ref cannot sink its whole batch."""
-    proc = gitutil.run_git(repo, "push", "--force", "--no-verify", url, *refs, check=False)
+    args = ["push", "--no-verify"] + (["--force"] if force else []) + [url, *refs]
+    proc = gitutil.run_git(repo, *args, check=False)
     if proc.returncode == 0:
         return []
     if len(refs) == 1:
@@ -68,7 +77,7 @@ def _push_refs(repo: Path, url: str, refs: List[str], log: Callable[[str], None]
     log(f"  batch of {len(refs)} failed — retrying ref-by-ref to isolate")
     failed: List[str] = []
     for ref in refs:
-        failed += _push_refs(repo, url, [ref], log)
+        failed += _push_refs(repo, url, [ref], log, force)
     return failed
 
 
@@ -100,6 +109,7 @@ def publish(
     repo: Path,
     remote: str,
     batch_size: int = 30,
+    force: bool = False,
     log: Callable[[str], None] = print,
 ) -> PublishResult:
     url_proc = gitutil.run_git(repo, "remote", "get-url", "--push", remote, check=False)
@@ -122,7 +132,7 @@ def publish(
     heads = _list_refs(repo, "refs/heads")
     log(f"Pushing {len(heads)} branch(es) in batches of {batch_size} …")
     for chunk in _chunks(heads, batch_size):
-        result.failed_refs += _push_refs(repo, url, chunk, log)
+        result.failed_refs += _push_refs(repo, url, chunk, log, force)
     result.branches_pushed = len(heads) - sum(
         r.startswith("refs/heads/") for r in result.failed_refs
     )
@@ -130,24 +140,36 @@ def publish(
     tags = _list_refs(repo, "refs/tags")
     log(f"Pushing {len(tags)} tag(s) in batches of {batch_size} …")
     for chunk in _chunks(tags, batch_size):
-        result.failed_refs += _push_refs(repo, url, chunk, log)
+        result.failed_refs += _push_refs(repo, url, chunk, log, force)
     result.tags_pushed = len(tags) - sum(r.startswith("refs/tags/") for r in result.failed_refs)
 
-    tracking = _list_refs(repo, "refs/remotes")
-    if tracking:
-        log(f"Deleting {len(tracking)} local remote-tracking ref(s) before --mirror …")
-        for ref in tracking:
-            gitutil.run_git(repo, "update-ref", "-d", ref)
-
-    log("Final --mirror pass (deletes stale remote refs) …")
-    mirror = gitutil.run_git(repo, "push", "--force", "--no-verify", "--mirror", url, check=False)
-    result.mirror_ok = mirror.returncode == 0
-    if not result.mirror_ok:
-        detail = mirror.stderr.decode(errors="replace").strip().splitlines()
-        log(f"  --mirror pass failed: {detail[-1] if detail else 'unknown error'}")
+    if force:
+        tracking = _list_refs(repo, "refs/remotes")
+        if tracking:
+            log(f"Deleting {len(tracking)} local remote-tracking ref(s) before --mirror …")
+            for ref in tracking:
+                gitutil.run_git(repo, "update-ref", "-d", ref)
+        log("Final --mirror pass (deletes stale remote refs) …")
+        mirror = gitutil.run_git(
+            repo, "push", "--force", "--no-verify", "--mirror", url, check=False
+        )
+        result.mirror_ok = mirror.returncode == 0
+        if not result.mirror_ok:
+            detail = mirror.stderr.decode(errors="replace").strip().splitlines()
+            log(f"  --mirror pass failed: {detail[-1] if detail else 'unknown error'}")
+    else:
+        # 'git push --mirror' inherently force-updates and deletes remote
+        # refs, so without --force it must not run at all.
+        log("Skipping stale-ref deletion pass (only done with --force).")
+        result.mirror_ok = True
 
     log("Verifying remote refs against the local mirror …")
     result.mismatches = _verify(repo, url)
     for mismatch in result.mismatches:
         log(f"  MISMATCH {mismatch}")
+    if not force and (result.failed_refs or result.mismatches):
+        log(
+            "hint: rejections/mismatches with an already-populated remote are "
+            "expected without --force — re-run with --force to overwrite it."
+        )
     return result
