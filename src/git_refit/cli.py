@@ -6,6 +6,7 @@ from pathlib import Path
 import click
 
 from . import __version__
+from . import analyze as analyze_mod
 from . import config as config_mod
 from . import verify as verify_mod
 
@@ -58,3 +59,13 @@ def verify(repo: Path, config_file: Path) -> None:
     if failed:
         raise SystemExit(1)
     click.echo("OK")
+
+
+@main.command()
+@click.argument("repo", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("-n", "top", default=30, show_default=True,
+              help="How many blobs to list.")
+def analyze(repo: Path, top: int) -> None:
+    """List the largest blobs anywhere in REPO's history."""
+    for blob in analyze_mod.largest_blobs(repo, top=top):
+        click.echo(f"{analyze_mod.human_size(blob.size):>10}  {blob.path}")
