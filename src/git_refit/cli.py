@@ -59,10 +59,18 @@ def run(config_file: Path, yes: bool) -> None:
         raise SystemExit(1)
     click.echo(
         "\nAll commit SHAs changed — collaborators must re-clone, not pull.\n"
+        "\n"
+        "NOTE: 'git lfs migrate' installed LFS hooks in the mirror; the\n"
+        "pre-push hook silently re-scans ALL history on a --mirror push,\n"
+        "which looks like a hang on large repos. Push LFS objects first,\n"
+        "then skip the (now redundant) hook:\n"
+        "\n"
         "To publish to a NEW remote:\n"
         "  git remote add newremote <new-url>\n"
-        "  git push --mirror newremote\n"
-        "  git lfs push --all newremote\n"
+        "  git lfs push --all newremote        # upload LFS objects FIRST\n"
+        "  git push --mirror --no-verify newremote\n"
+        "\n"
+        "(--no-verify is safe only AFTER 'git lfs push --all' succeeded.)\n"
         "Pushing back to the ORIGINAL remote requires force-push rights and "
         "coordination."
     )

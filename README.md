@@ -55,8 +55,17 @@ Other subcommands: `analyze` (largest blobs), `verify` (re-run the checks),
 ## Publishing the result
 
     git -C <output> remote add newremote <url>
-    git -C <output> push --mirror newremote
-    git -C <output> lfs push --all newremote
+    git -C <output> lfs push --all newremote          # LFS objects FIRST
+    git -C <output> push --mirror --no-verify newremote
+
+LFS objects go first so no one can clone pointers whose content isn't
+uploaded yet. `--no-verify` skips the pre-push hook that `git lfs migrate`
+installed in the mirror: on a `--mirror` push that hook silently re-scans
+the entire history (it looks like a hang on large repos) only to rediscover
+the objects `lfs push --all` already uploaded. It is safe ONLY after
+`git lfs push --all` has succeeded. On GitLab, unprotect branches/tags
+before overwriting an existing repo, and run housekeeping afterwards to
+reclaim space.
 
 ## Development
 

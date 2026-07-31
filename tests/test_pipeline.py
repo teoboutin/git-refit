@@ -79,3 +79,8 @@ def test_run_cli_yes(fixture_repo: FixtureManifest, monkeypatch) -> None:
     result = CliRunner().invoke(main, ["run", str(cfg_file), "--yes"])
     assert result.exit_code == 0, result.output
     assert "re-clone" in result.output  # next-steps epilog printed
+    # push sequence: LFS objects first, then refs with the pre-push hook
+    # skipped (the hook silently re-scans all history on a --mirror push)
+    assert "git lfs push --all" in result.output
+    assert "--no-verify" in result.output
+    assert "pre-push" in result.output

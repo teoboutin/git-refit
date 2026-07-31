@@ -90,6 +90,12 @@ def run_migration(
     lfs_result = lfs_stage.migrate_lfs(output, cfg.lfs.track)
     if lfs_result.stragglers_converted:
         log(f"  force-converted {lfs_result.stragglers_converted} straggler(s)")
+    if (output / "hooks" / "pre-push").exists():
+        log(
+            "  note: git-lfs installed a pre-push hook in the mirror; it "
+            "silently re-scans all history on every push (see the final "
+            "push instructions)."
+        )
 
     all_maps = [rewrite_result.commit_map] if rewrite_result.ran else []
     all_maps += lfs_result.maps
