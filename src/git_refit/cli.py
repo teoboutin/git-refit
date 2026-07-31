@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import click
@@ -16,6 +17,11 @@ from .stages import repack as repack_stage
 
 CONTEXT_SETTINGS = {"help_option_names": ["-h", "--help"]}
 
+# The bash-completion framework auto-loads per-command scripts from
+# $XDG_DATA_HOME/bash-completion/completions; when it is absent we fall
+# back to a source line in ~/.bashrc. Module-level so tests can patch it.
+_BASH_COMPLETION_FRAMEWORK = Path("/usr/share/bash-completion/bash_completion")
+
 
 @click.group(context_settings=CONTEXT_SETTINGS)
 @click.version_option(__version__, prog_name="git-refit")
@@ -25,6 +31,51 @@ def main() -> None:
     Every subcommand that rewrites history says so in its help text.
     Nothing is ever pushed automatically.
     """
+
+
+@main.command("install-bash-completion")
+@click.option(
+    "--dest",
+    type=click.Path(path_type=Path),
+    default=None,
+    help="Where to write the completion script "
+    "[default: $XDG_DATA_HOME/bash-completion/completions/git-refit].",
+)
+def install_bash_completion(dest: "Path | None") -> None:
+    """Install bash tab-completion for git-refit (current user only).
+
+    Writes the completion script where the bash-completion framework
+    auto-loads it; if the framework is not installed, a guarded source
+    line is appended to ~/.bashrc instead. Idempotent. Takes effect in
+    new shells."""
+    from click.shell_completion import BashComplete
+
+    script = BashComplete(main, {}, "git-refit", "_GIT_REFIT_COMPLETE").source()
+    if dest is None:
+        data_home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+        dest = data_home / "bash-completion" / "completions" / "git-refit"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(script)
+    click.echo(f"wrote {dest}")
+
+    if _BASH_COMPLETION_FRAMEWORK.exists():
+        click.echo(
+            "bash-completion framework detected — the script is auto-loaded; "
+            "open a new shell to activate."
+        )
+        return
+    marker = "# added by git-refit install-bash-completion"
+    bashrc = Path.home() / ".bashrc"
+    content = bashrc.read_text() if bashrc.exists() else ""
+    if marker in content:
+        click.echo(f"{bashrc} already sources it — nothing to do.")
+        return
+    with bashrc.open("a") as handle:
+        handle.write(f"\n[ -f {dest} ] && . {dest}  {marker}\n")
+    click.echo(
+        f"no bash-completion framework found — appended a source line to "
+        f"{bashrc}; open a new shell (or 'source ~/.bashrc') to activate."
+    )
 
 
 @main.command()

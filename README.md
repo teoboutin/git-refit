@@ -42,18 +42,14 @@ blobs), `verify` (re-run the checks), `diagnose` (why is this blob still
 raw?), `force-convert` (repair stragglers), `schema` (emit the config JSON
 Schema). All take `-h`/`--help`.
 
-Shell completion (bash; needs bash >= 4.4 and git-refit on PATH) — add to
-`~/.bashrc`:
+Shell completion (bash >= 4.4):
 
-    eval "$(_GIT_REFIT_COMPLETE=bash_source git-refit)"
+    git-refit install-bash-completion
 
-or, to avoid the startup cost, generate once and source the file:
-
-    _GIT_REFIT_COMPLETE=bash_source git-refit > ~/.git-refit-complete.bash
-    echo '. ~/.git-refit-complete.bash' >> ~/.bashrc
-
-(zsh/fish: use `zsh_source` / `fish_source` per click's shell-completion
-docs.)
+writes the completion script where the bash-completion framework
+auto-loads it (or falls back to a source line in `~/.bashrc`); idempotent,
+takes effect in new shells. For zsh/fish, use click's built-in mechanism:
+`eval "$(_GIT_REFIT_COMPLETE=zsh_source git-refit)"` (or `fish_source`).
 
 ## Gotchas
 
