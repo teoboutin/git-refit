@@ -7,6 +7,7 @@ import click
 
 from . import __version__
 from . import config as config_mod
+from . import verify as verify_mod
 
 
 @click.group()
@@ -30,3 +31,30 @@ def schema(out_file: "Path | None") -> None:
         click.echo(f"wrote {out_file}")
     else:
         click.echo(text, nl=False)
+
+
+@main.command()
+@click.argument("repo", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--config", "config_file", required=True,
+              type=click.Path(exists=True, path_type=Path),
+              help="Migration config whose lfs.track / notebooks settings to verify against.")
+def verify(repo: Path, config_file: Path) -> None:
+    """Verify REPO: no raw blob where LFS pointers are expected, no notebook outputs."""
+    cfg = config_mod.load_config(config_file)
+    failed = False
+    lfs_result = verify_mod.find_raw_lfs_blobs(repo, cfg.lfs.track)
+    click.echo(f"LFS scan: {lfs_result.checked} matching blob(s) checked, "
+               f"{len(lfs_result.findings)} raw")
+    for f in lfs_result.findings:
+        click.echo(f"  RAW BLOB: {f.path}  ({f.sha[:10]})")
+    failed = failed or not lfs_result.ok
+    if cfg.notebooks.strip_outputs:
+        nb_result = verify_mod.find_notebooks_with_outputs(repo)
+        click.echo(f"notebook scan: {nb_result.checked} notebook blob(s) checked, "
+                   f"{len(nb_result.findings)} with outputs")
+        for f in nb_result.findings:
+            click.echo(f"  STILL HAS OUTPUTS: {f.path}  ({f.sha[:10]})")
+        failed = failed or not nb_result.ok
+    if failed:
+        raise SystemExit(1)
+    click.echo("OK")
