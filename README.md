@@ -37,9 +37,23 @@ the bundle into a repo:
 
     git fetch pruned-refs.bundle '+refs/tlpr/*:refs/tlpr/*'
 
-Other subcommands: `analyze` (largest blobs), `verify` (re-run the checks),
-`diagnose` (why is this blob still raw?), `force-convert` (repair stragglers),
-`schema` (emit the config JSON Schema). All take `--help`.
+Other subcommands: `publish` (robust push to a remote), `analyze` (largest
+blobs), `verify` (re-run the checks), `diagnose` (why is this blob still
+raw?), `force-convert` (repair stragglers), `schema` (emit the config JSON
+Schema). All take `-h`/`--help`.
+
+Shell completion (bash; needs bash >= 4.4 and git-refit on PATH) — add to
+`~/.bashrc`:
+
+    eval "$(_GIT_REFIT_COMPLETE=bash_source git-refit)"
+
+or, to avoid the startup cost, generate once and source the file:
+
+    _GIT_REFIT_COMPLETE=bash_source git-refit > ~/.git-refit-complete.bash
+    echo '. ~/.git-refit-complete.bash' >> ~/.bashrc
+
+(zsh/fish: use `zsh_source` / `fish_source` per click's shell-completion
+docs.)
 
 ## Gotchas
 

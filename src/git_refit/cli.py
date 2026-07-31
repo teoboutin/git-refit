@@ -14,8 +14,10 @@ from . import publish as publish_mod
 from . import verify as verify_mod
 from .stages import repack as repack_stage
 
+CONTEXT_SETTINGS = {"help_option_names": ["-h", "--help"]}
 
-@click.group()
+
+@click.group(context_settings=CONTEXT_SETTINGS)
 @click.version_option(__version__, prog_name="git-refit")
 def main() -> None:
     """Overhaul a git repository's history and move binaries to Git LFS.
@@ -27,7 +29,7 @@ def main() -> None:
 
 @main.command()
 @click.argument("config_file", type=click.Path(exists=True, path_type=Path))
-@click.option("--yes", is_flag=True, help="Skip the confirmation prompt.")
+@click.option("-y", "--yes", is_flag=True, help="Skip the confirmation prompt.")
 def run(config_file: Path, yes: bool) -> None:
     """Run the full migration described by CONFIG_FILE.
 
@@ -109,6 +111,7 @@ def schema(out_file: "Path | None") -> None:
 @main.command()
 @click.argument("repo", type=click.Path(exists=True, file_okay=False, path_type=Path))
 @click.option(
+    "-c",
     "--config",
     "config_file",
     required=True,
@@ -180,19 +183,21 @@ def diagnose(repo: Path, shas: "tuple[str, ...]") -> None:
 @click.argument("repo", type=click.Path(exists=True, file_okay=False, path_type=Path))
 @click.argument("remote")
 @click.option(
+    "-b",
     "--batch-size",
     default=30,
     show_default=True,
     help="Refs per push transaction (keep small on fragile servers).",
 )
 @click.option(
+    "-f",
     "--force",
     is_flag=True,
     help="Force-overwrite existing remote refs and delete stale ones "
     "(final --mirror pass). Without it, pushes are create/fast-forward "
     "only — suitable for a fresh, empty remote.",
 )
-@click.option("--yes", is_flag=True, help="Skip the confirmation prompt.")
+@click.option("-y", "--yes", is_flag=True, help="Skip the confirmation prompt.")
 def publish(repo: Path, remote: str, batch_size: int, force: bool, yes: bool) -> None:
     """Publish REPO to the configured REMOTE, robustly.
 
@@ -240,7 +245,7 @@ def publish(repo: Path, remote: str, batch_size: int, force: bool, yes: bool) ->
     required=True,
     help="Glob pattern of paths to convert (repeatable).",
 )
-@click.option("--yes", is_flag=True, help="Skip the confirmation prompt.")
+@click.option("-y", "--yes", is_flag=True, help="Skip the confirmation prompt.")
 def force_convert(repo: Path, patterns: "tuple[str, ...]", yes: bool) -> None:
     """Force-convert raw blobs matching --track patterns into LFS pointers.
 
