@@ -77,6 +77,18 @@ push over SSH (no HTTP proxy timeout), or split the transaction: push
 `master` first, then `refs/heads/*`, then `refs/tags/*`, then a final
 `--mirror` to delete stale remote refs.
 
+`unable to migrate objects to permanent storage` is server-side (Gitaly
+failed to move the quarantined pack into the repo — usually disk space or
+inodes on the storage node; check the gitaly log). Batching the push into
+smaller transactions (`git for-each-ref --format='%(refname)' refs/heads
+| xargs -n 30 git push -f --no-verify <remote>`) often gets through.
+
+`deny updating a hidden ref` on the final `--mirror` push: successful
+partial pushes created remote-tracking refs (`refs/remotes/<remote>/*`)
+in the mirror, and `--mirror` then tries to push them. Delete them first:
+`git for-each-ref --format='%(refname)' refs/remotes | xargs -r -n 1 git
+update-ref -d`, then rerun the mirror push.
+
 ## Development
 
     .venv/bin/pip install -e '.[dev]'
