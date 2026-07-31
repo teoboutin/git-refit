@@ -55,17 +55,27 @@ Other subcommands: `analyze` (largest blobs), `verify` (re-run the checks),
 ## Publishing the result
 
     git -C <output> remote add newremote <url>
-    git -C <output> lfs push --all newremote          # LFS objects FIRST
-    git -C <output> push --mirror --no-verify newremote
+    git-refit publish <output> newremote
 
-LFS objects go first so no one can clone pointers whose content isn't
-uploaded yet. `--no-verify` skips the pre-push hook that `git lfs migrate`
-installed in the mirror: on a `--mirror` push that hook silently re-scans
-the entire history (it looks like a hang on large repos) only to rediscover
-the objects `lfs push --all` already uploaded. It is safe ONLY after
-`git lfs push --all` has succeeded. On GitLab, unprotect branches/tags
-before overwriting an existing repo, and run housekeeping afterwards to
-reclaim space.
+`publish` force-overwrites the remote with the sequence that survives
+fragile GitLab installations (proxy response timeouts, tight Gitaly
+storage, LFS pre-push hook stalls):
+
+1. `git lfs push --all` FIRST — no one can clone pointers whose content
+   isn't uploaded, and the big bytes go to LFS storage before any large
+   git transaction starts.
+2. Branches, then tags, force-pushed in batches (`--batch-size`, default
+   30) so each server-side transaction stays small; a failed batch is
+   retried ref-by-ref to isolate rejected refs.
+3. Local `refs/remotes/*` tracking refs are deleted, then a final
+   `git push --mirror` removes stale remote refs.
+4. The remote's heads/tags are verified against the local mirror.
+
+All pushes use `--no-verify`: the git-lfs pre-push hook installed by
+`git lfs migrate` silently re-scans the entire history on every push
+(it looks like a hang on large repos), and step 1 already uploaded
+everything. On GitLab, unprotect branches/tags before publishing over an
+existing repo, and run housekeeping afterwards to reclaim space.
 
 Troubleshooting large pushes over HTTPS: if the pack uploads to 100% and
 the push then dies with `curl 18 transfer closed with outstanding read

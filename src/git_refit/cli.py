@@ -10,6 +10,7 @@ from . import analyze as analyze_mod
 from . import config as config_mod
 from . import diagnose as diagnose_mod
 from . import pipeline as pipeline_mod
+from . import publish as publish_mod
 from . import verify as verify_mod
 from .stages import repack as repack_stage
 
@@ -71,17 +72,16 @@ def run(config_file: Path, yes: bool) -> None:
     click.echo(
         "\nAll commit SHAs changed — collaborators must re-clone, not pull.\n"
         "\n"
-        "NOTE: 'git lfs migrate' installed LFS hooks in the mirror; the\n"
-        "pre-push hook silently re-scans ALL history on a --mirror push,\n"
-        "which looks like a hang on large repos. Push LFS objects first,\n"
-        "then skip the (now redundant) hook:\n"
+        "To publish, use the built-in robust sequence:\n"
+        f"  git -C {report.output} remote add newremote <new-url>\n"
+        f"  git-refit publish {report.output} newremote\n"
         "\n"
-        "To publish to a NEW remote:\n"
-        "  git remote add newremote <new-url>\n"
-        "  git lfs push --all newremote        # upload LFS objects FIRST\n"
-        "  git push --mirror --no-verify newremote\n"
+        "It runs 'git lfs push --all' first, then pushes branches and tags\n"
+        "in small batches, then a final --mirror to delete stale remote\n"
+        "refs — all with --no-verify, because the git-lfs pre-push hook\n"
+        "installed in this mirror silently re-scans all history on every\n"
+        "push (it looks like a hang on large repos).\n"
         "\n"
-        "(--no-verify is safe only AFTER 'git lfs push --all' succeeded.)\n"
         "Pushing back to the ORIGINAL remote requires force-push rights and "
         "coordination."
     )
@@ -174,6 +174,49 @@ def diagnose(repo: Path, shas: "tuple[str, ...]") -> None:
             click.echo(
                 "  .gitattributes files in that tree: " + ", ".join(prov.gitattributes_files)
             )
+
+
+@main.command()
+@click.argument("repo", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.argument("remote")
+@click.option(
+    "--batch-size",
+    default=30,
+    show_default=True,
+    help="Refs per push transaction (keep small on fragile servers).",
+)
+@click.option("--yes", is_flag=True, help="Skip the confirmation prompt.")
+def publish(repo: Path, remote: str, batch_size: int, yes: bool) -> None:
+    """Publish REPO to the configured REMOTE, robustly.
+
+    FORCE-OVERWRITES the remote: LFS objects first, then branches and tags
+    in small batches (each an isolated server transaction), then a final
+    --mirror that deletes stale remote refs, then verification. All pushes
+    skip the git-lfs pre-push hook (--no-verify), which would otherwise
+    silently re-scan all history."""
+    if not yes:
+        reply = click.prompt(
+            f"This FORCE-OVERWRITES remote '{remote}'. Type the remote name to confirm"
+        )
+        if reply != remote:
+            raise click.ClickException("confirmation did not match — aborting")
+    try:
+        result = publish_mod.publish(repo, remote, batch_size=batch_size, log=click.echo)
+    except gitutil.GitError as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(
+        f"\nPushed {result.branches_pushed} branch(es), {result.tags_pushed} tag(s), "
+        f"{result.lfs_objects} LFS object version(s)."
+    )
+    if not result.ok:
+        if result.failed_refs:
+            click.echo(f"Rejected refs: {', '.join(result.failed_refs)}", err=True)
+        if not result.mirror_ok:
+            click.echo("Final --mirror pass failed — stale remote refs may remain.", err=True)
+        if result.mismatches:
+            click.echo("Remote does not match the local mirror (see MISMATCH lines).", err=True)
+        raise SystemExit(1)
+    click.echo("OK — remote heads/tags match the local mirror exactly.")
 
 
 @main.command("force-convert")
