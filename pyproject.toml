@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7"]
+dev = ["pytest>=7", "ruff>=0.4"]
 
 [project.scripts]
 git-refit = "git_refit.cli:main"
@@ -26,3 +26,23 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py39"
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort (import ordering)
+    "B",   # bugbear (likely bugs)
+    "C4",  # comprehensions
+    "SIM", # simplify
+    "RUF", # ruff-specific
+]
+# NOTE: "UP" (pyupgrade) is deliberately NOT enabled: it would rewrite
+# typing.List/Optional into list/'X | Y', which pydantic evaluates at runtime
+# and which breaks on our Python 3.9 floor despite `from __future__ import
+# annotations`.

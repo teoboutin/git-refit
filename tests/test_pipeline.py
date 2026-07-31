@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
 
 from git_refit import config, gitutil, pipeline, verify
 from git_refit.cli import main
+
 from .fixture_repo import FixtureManifest, config_dict
 
 
@@ -35,19 +35,16 @@ def test_end_to_end(fixture_repo: FixtureManifest) -> None:
     assert m.purged_path not in paths
     assert m.purged_glob_victim not in paths
     assert m.big_path not in paths
-    assert m.tlpr_gz_path not in paths        # pruned with refs/tlpr
-    assert m.case_trap_path in paths          # untracked case-trap survives raw
+    assert m.tlpr_gz_path not in paths  # pruned with refs/tlpr
+    assert m.case_trap_path in paths  # untracked case-trap survives raw
 
     # pruned refs: gone from the repo, archived in the bundle
-    assert m.tlpr_ref not in gitutil.git_out(
-        out, "for-each-ref", "--format=%(refname)")
-    bundle_heads = gitutil.git_out(
-        None, "bundle", "list-heads", str(art / "pruned-refs.bundle"))
+    assert m.tlpr_ref not in gitutil.git_out(out, "for-each-ref", "--format=%(refname)")
+    bundle_heads = gitutil.git_out(None, "bundle", "list-heads", str(art / "pruned-refs.bundle"))
     assert m.tlpr_ref in bundle_heads
 
     # commit-map artifact: original head -> final head
-    mapping = dict(line.split() for line in
-                   (art / "commit-map").read_text().splitlines())
+    mapping = dict(line.split() for line in (art / "commit-map").read_text().splitlines())
     new_head = gitutil.git_out(out, "rev-parse", "refs/heads/main")
     assert mapping[old_head] == new_head
 
@@ -64,8 +61,7 @@ def test_refuses_existing_output(fixture_repo: FixtureManifest) -> None:
         pipeline.run_migration(_cfg(m), m.workdir, log=lambda s: None)
 
 
-def test_run_cli_confirmation_mismatch(fixture_repo: FixtureManifest,
-                                       monkeypatch) -> None:
+def test_run_cli_confirmation_mismatch(fixture_repo: FixtureManifest, monkeypatch) -> None:
     m = fixture_repo
     cfg_file = m.workdir / "cfg.jsonc"
     cfg_file.write_text(json.dumps(config_dict(m)))

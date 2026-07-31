@@ -10,8 +10,9 @@ class GitError(RuntimeError):
     pass
 
 
-def run_git(repo: Optional[Path], *args: str, check: bool = True,
-            input: Optional[bytes] = None) -> subprocess.CompletedProcess:
+def run_git(
+    repo: Optional[Path], *args: str, check: bool = True, input: Optional[bytes] = None
+) -> subprocess.CompletedProcess:
     cmd = ["git"] + (["-C", str(repo)] if repo is not None else []) + list(args)
     proc = subprocess.run(cmd, input=input, capture_output=True)
     if check and proc.returncode != 0:
@@ -40,12 +41,19 @@ def iter_blobs(repo: Path) -> Iterator[BlobRecord]:
     reports only the first path seen.
     """
     rev = subprocess.Popen(
-        ["git", "-C", str(repo), "rev-list", "--objects", "--all"],
-        stdout=subprocess.PIPE)
+        ["git", "-C", str(repo), "rev-list", "--objects", "--all"], stdout=subprocess.PIPE
+    )
     cat = subprocess.Popen(
-        ["git", "-C", str(repo), "cat-file",
-         "--batch-check=%(objecttype) %(objectname) %(objectsize) %(rest)"],
-        stdin=rev.stdout, stdout=subprocess.PIPE)
+        [
+            "git",
+            "-C",
+            str(repo),
+            "cat-file",
+            "--batch-check=%(objecttype) %(objectname) %(objectsize) %(rest)",
+        ],
+        stdin=rev.stdout,
+        stdout=subprocess.PIPE,
+    )
     assert rev.stdout is not None and cat.stdout is not None
     rev.stdout.close()  # let rev receive SIGPIPE if cat dies
     try:
@@ -53,8 +61,7 @@ def iter_blobs(repo: Path) -> Iterator[BlobRecord]:
             parts = line.rstrip(b"\n").split(b" ", 3)
             if len(parts) < 4 or parts[0] != b"blob":
                 continue
-            yield BlobRecord(parts[1].decode(), int(parts[2]),
-                             parts[3].decode(errors="replace"))
+            yield BlobRecord(parts[1].decode(), int(parts[2]), parts[3].decode(errors="replace"))
     finally:
         cat.stdout.close()
         rev.wait()
@@ -62,8 +69,11 @@ def iter_blobs(repo: Path) -> Iterator[BlobRecord]:
 
 
 def read_blob_prefix(repo: Path, sha: str, n: int = 256) -> bytes:
-    proc = subprocess.Popen(["git", "-C", str(repo), "cat-file", "blob", sha],
-                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    proc = subprocess.Popen(
+        ["git", "-C", str(repo), "cat-file", "blob", sha],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
     assert proc.stdout is not None
     try:
         return proc.stdout.read(n)
@@ -85,9 +95,13 @@ def is_lfs_pointer(prefix: bytes) -> bool:
 
 def snapshot_refs(repo: Path) -> Dict[str, str]:
     """refname -> peeled commit sha, for refs/heads and refs/tags."""
-    out = git_out(repo, "for-each-ref",
-                  "--format=%(refname) %(objectname) %(*objectname)",
-                  "refs/heads", "refs/tags")
+    out = git_out(
+        repo,
+        "for-each-ref",
+        "--format=%(refname) %(objectname) %(*objectname)",
+        "refs/heads",
+        "refs/tags",
+    )
     snap: Dict[str, str] = {}
     for line in out.splitlines():
         fields = line.split(" ")

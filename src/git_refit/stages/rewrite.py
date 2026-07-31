@@ -17,8 +17,12 @@ class RewriteResult:
 
 
 def needs_rewrite(repo: Path, cfg: MigrationConfig) -> bool:
-    if (cfg.purge.paths or cfg.purge.globs or cfg.purge.blobs_bigger_than
-            or cfg.notebooks.strip_outputs):
+    if (
+        cfg.purge.paths
+        or cfg.purge.globs
+        or cfg.purge.blobs_bigger_than
+        or cfg.notebooks.strip_outputs
+    ):
         return True
     # replace/graft refs must be baked into history even with no other rules:
     # 'git lfs migrate --everything' ignores refs/replace, so grafted blobs
@@ -37,6 +41,5 @@ def rewrite_history(repo: Path, cfg: MigrationConfig) -> RewriteResult:
         strip_notebooks=cfg.notebooks.strip_outputs,
         notebook_extra_keys=cfg.notebooks.extra_keys,
     )
-    mapping = commit_map.parse_filter_repo_map(
-        commit_map.filter_repo_map_path(repo))
+    mapping = commit_map.parse_filter_repo_map(commit_map.filter_repo_map_path(repo))
     return RewriteResult(ran=True, stats=stats, commit_map=mapping)

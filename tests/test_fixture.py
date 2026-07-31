@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from git_refit import gitutil
+
 from .fixture_repo import FixtureManifest
 
 
@@ -16,17 +17,15 @@ def test_fixture_refs(fixture_repo: FixtureManifest) -> None:
 def test_fixture_blobs_are_raw(fixture_repo: FixtureManifest) -> None:
     m = fixture_repo
     blobs = {b.path: b for b in gitutil.iter_blobs(m.mirror)}
-    for path in m.raw_gz_paths + (m.tlpr_gz_path,):
+    for path in (*m.raw_gz_paths, m.tlpr_gz_path):
         assert path in blobs
-        assert not gitutil.is_lfs_pointer(
-            gitutil.read_blob_prefix(m.mirror, blobs[path].sha, 64))
+        assert not gitutil.is_lfs_pointer(gitutil.read_blob_prefix(m.mirror, blobs[path].sha, 64))
     assert blobs[m.big_path].size == 100_000
     assert m.purged_path in blobs and m.purged_glob_victim in blobs
 
 
 def test_fixture_notebook_has_outputs(fixture_repo: FixtureManifest) -> None:
     m = fixture_repo
-    nb_blobs = [b for b in gitutil.iter_blobs(m.mirror)
-                if b.path == m.notebook_path]
+    nb_blobs = [b for b in gitutil.iter_blobs(m.mirror) if b.path == m.notebook_path]
     assert nb_blobs  # at least one version reachable
     assert b'"output_type"' in gitutil.read_blob(m.mirror, nb_blobs[0].sha)

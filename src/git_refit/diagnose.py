@@ -33,8 +33,9 @@ def blob_provenance(repo: Path, sha_prefix: str) -> Provenance:
     attrs: Optional[str] = None
     gitattributes_files: List[str] = []
 
-    log_out = gitutil.git_out(repo, "log", "--all", "--format=%H",
-                              f"--find-object={sha}", check=False)
+    log_out = gitutil.git_out(
+        repo, "log", "--all", "--format=%H", f"--find-object={sha}", check=False
+    )
     if log_out:
         # Prefer a commit reachable from a real ref: a refs/replace graft
         # target can also "introduce" the blob but is a misleading answer.
@@ -42,30 +43,48 @@ def blob_provenance(repo: Path, sha_prefix: str) -> Provenance:
         commit = candidates[0]
         for cand in candidates:
             refs = gitutil.git_out(
-                repo, "for-each-ref", "--contains", cand,
-                "--format=%(refname)").splitlines()
+                repo, "for-each-ref", "--contains", cand, "--format=%(refname)"
+            ).splitlines()
             if any(not r.startswith("refs/replace/") for r in refs):
                 commit = cand
                 break
-        raw = gitutil.git_out(repo, "log", "-1", "--format=", "--raw",
-                              f"--find-object={sha}", commit)
+        raw = gitutil.git_out(
+            repo, "log", "-1", "--format=", "--raw", f"--find-object={sha}", commit
+        )
         for line in raw.splitlines():
             if "\t" in line:
                 path = line.split("\t", 1)[1]
                 break
         reaching_refs = gitutil.git_out(
-            repo, "for-each-ref", "--contains", commit,
-            "--format=%(refname)").splitlines()
+            repo, "for-each-ref", "--contains", commit, "--format=%(refname)"
+        ).splitlines()
         gitattributes_files = [
-            p for p in gitutil.git_out(
-                repo, "ls-tree", "-r", "--name-only", commit).splitlines()
-            if p.endswith(".gitattributes")]
+            p
+            for p in gitutil.git_out(repo, "ls-tree", "-r", "--name-only", commit).splitlines()
+            if p.endswith(".gitattributes")
+        ]
         if path is not None:
-            proc = gitutil.run_git(repo, "check-attr",
-                                   f"--source={commit}", "filter", "diff",
-                                   "merge", "text", "--", path, check=False)
+            proc = gitutil.run_git(
+                repo,
+                "check-attr",
+                f"--source={commit}",
+                "filter",
+                "diff",
+                "merge",
+                "text",
+                "--",
+                path,
+                check=False,
+            )
             if proc.returncode == 0:  # git >= 2.40
                 attrs = proc.stdout.decode(errors="replace").strip()
-    return Provenance(sha=sha, objtype=objtype, is_pointer=is_pointer,
-                      commit=commit, path=path, reaching_refs=reaching_refs,
-                      attrs=attrs, gitattributes_files=gitattributes_files)
+    return Provenance(
+        sha=sha,
+        objtype=objtype,
+        is_pointer=is_pointer,
+        commit=commit,
+        path=path,
+        reaching_refs=reaching_refs,
+        attrs=attrs,
+        gitattributes_files=gitattributes_files,
+    )

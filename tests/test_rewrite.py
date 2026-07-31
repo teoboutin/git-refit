@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from git_refit import commit_map, config, gitutil, verify
+from git_refit import config, gitutil, verify
 from git_refit.stages import rewrite
+
 from .fixture_repo import FixtureManifest, config_dict
 
 
@@ -35,10 +36,10 @@ def test_rewrite_history(fixture_repo: FixtureManifest) -> None:
 
     assert result.ran
     paths = {b.path for b in gitutil.iter_blobs(work)}
-    assert m.purged_path not in paths          # purged by exact path
-    assert m.purged_glob_victim not in paths   # purged by glob (*.LOG)
-    assert m.big_path not in paths             # purged by size (50K)
-    assert m.raw_gz_paths[0] in paths          # NOT purged: LFS comes later
+    assert m.purged_path not in paths  # purged by exact path
+    assert m.purged_glob_victim not in paths  # purged by glob (*.LOG)
+    assert m.big_path not in paths  # purged by size (50K)
+    assert m.raw_gz_paths[0] in paths  # NOT purged: LFS comes later
     assert verify.find_notebooks_with_outputs(work).ok
     assert result.stats["notebooks_seen"] >= 2
     assert result.stats["notebooks_stripped"] >= 2
@@ -59,8 +60,9 @@ def test_rewrite_skipped_when_nothing_to_do(fixture_repo: FixtureManifest) -> No
     m = fixture_repo
     work = _work_mirror(m)
     # remove the replace ref so nothing forces a rewrite
-    replace = gitutil.git_out(work, "for-each-ref", "--format=%(refname)",
-                              "refs/replace").splitlines()
+    replace = gitutil.git_out(
+        work, "for-each-ref", "--format=%(refname)", "refs/replace"
+    ).splitlines()
     for ref in replace:
         gitutil.run_git(work, "update-ref", "-d", ref)
     cfg = config.MigrationConfig(source="s", output="o")

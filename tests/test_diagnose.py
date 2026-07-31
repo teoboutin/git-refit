@@ -4,6 +4,7 @@ from click.testing import CliRunner
 
 from git_refit import diagnose, gitutil, verify
 from git_refit.cli import main
+
 from .fixture_repo import FixtureManifest
 
 
@@ -45,7 +46,6 @@ def test_force_convert_cli(fixture_repo: FixtureManifest) -> None:
     m = fixture_repo
     work = m.workdir / "fc.git"
     gitutil.run_git(None, "clone", "--mirror", str(m.mirror), str(work))
-    result = CliRunner().invoke(
-        main, ["force-convert", str(work), "--track", "*.gz", "--yes"])
+    result = CliRunner().invoke(main, ["force-convert", str(work), "--track", "*.gz", "--yes"])
     assert result.exit_code == 0, result.output
     assert verify.find_raw_lfs_blobs(work, ["*.gz"]).ok

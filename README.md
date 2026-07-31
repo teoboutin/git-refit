@@ -61,4 +61,9 @@ Other subcommands: `analyze` (largest blobs), `verify` (re-run the checks),
 ## Development
 
     .venv/bin/pip install -e '.[dev]'
-    .venv/bin/pytest
+    .venv/bin/pytest              # tests
+    .venv/bin/ruff check .        # lint
+    .venv/bin/ruff format .       # format
+
+CI (`.gitlab-ci.yml`) runs lint + format check + the test suite. See
+`CLAUDE.md` for the project's design rules.

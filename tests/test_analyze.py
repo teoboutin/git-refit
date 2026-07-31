@@ -4,6 +4,7 @@ from click.testing import CliRunner
 
 from git_refit import analyze
 from git_refit.cli import main
+
 from .fixture_repo import FixtureManifest
 
 
@@ -18,7 +19,7 @@ def test_largest_blobs(fixture_repo: FixtureManifest) -> None:
 def test_human_size() -> None:
     assert analyze.human_size(500) == "500B"
     assert analyze.human_size(100 * 1024) == "100.0KiB"
-    assert analyze.human_size(3 * 1024 ** 2) == "3.0MiB"
+    assert analyze.human_size(3 * 1024**2) == "3.0MiB"
 
 
 def test_analyze_cli(fixture_repo: FixtureManifest) -> None:

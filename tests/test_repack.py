@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from git_refit import gitutil
 from git_refit.stages import repack as repack_stage
+
 from .fixture_repo import FixtureManifest
 
 

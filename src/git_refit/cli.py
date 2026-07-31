@@ -5,11 +5,10 @@ from pathlib import Path
 
 import click
 
-from . import __version__
+from . import __version__, filter_worker, gitutil
 from . import analyze as analyze_mod
 from . import config as config_mod
 from . import diagnose as diagnose_mod
-from . import filter_worker, gitutil
 from . import pipeline as pipeline_mod
 from . import verify as verify_mod
 from .stages import repack as repack_stage
@@ -38,23 +37,25 @@ def run(config_file: Path, yes: bool) -> None:
     if cfg.lfs.track:
         click.echo(f"  LFS tracking: {', '.join(cfg.lfs.track)}")
     if not yes:
-        reply = click.prompt(
-            f"Type the output name to confirm ({cfg.output})")
+        reply = click.prompt(f"Type the output name to confirm ({cfg.output})")
         if reply != cfg.output:
             raise click.ClickException("confirmation did not match — aborting")
     try:
         report = pipeline_mod.run_migration(cfg, Path.cwd(), log=click.echo)
     except pipeline_mod.RefitError as exc:
-        raise click.ClickException(str(exc))
+        raise click.ClickException(str(exc)) from exc
     before = report.size_before["disk_bytes"]
     after = report.size_after["disk_bytes"]
     click.echo(f"\nRewritten mirror: {report.output}")
     click.echo(f"Artifacts:        {report.artifacts}")
     click.echo(f"On-disk size:     {before} -> {after} bytes")
     if not report.ok:
-        click.echo("\nVERIFICATION FAILED — do NOT publish this mirror. "
-                   "Findings are listed in report.json; investigate with "
-                   "'git-refit diagnose'.", err=True)
+        click.echo(
+            "\nVERIFICATION FAILED — do NOT publish this mirror. "
+            "Findings are listed in report.json; investigate with "
+            "'git-refit diagnose'.",
+            err=True,
+        )
         raise SystemExit(1)
     click.echo(
         "\nAll commit SHAs changed — collaborators must re-clone, not pull.\n"
@@ -63,12 +64,19 @@ def run(config_file: Path, yes: bool) -> None:
         "  git push --mirror newremote\n"
         "  git lfs push --all newremote\n"
         "Pushing back to the ORIGINAL remote requires force-push rights and "
-        "coordination.")
+        "coordination."
+    )
 
 
 @main.command()
-@click.option("-o", "--output", "out_file", type=click.Path(path_type=Path),
-              default=None, help="Write the schema to a file instead of stdout.")
+@click.option(
+    "-o",
+    "--output",
+    "out_file",
+    type=click.Path(path_type=Path),
+    default=None,
+    help="Write the schema to a file instead of stdout.",
+)
 def schema(out_file: "Path | None") -> None:
     """Print (or write) the JSON Schema for migration config files."""
     text = json.dumps(config_mod.json_schema(), indent=2) + "\n"
@@ -81,23 +89,30 @@ def schema(out_file: "Path | None") -> None:
 
 @main.command()
 @click.argument("repo", type=click.Path(exists=True, file_okay=False, path_type=Path))
-@click.option("--config", "config_file", required=True,
-              type=click.Path(exists=True, path_type=Path),
-              help="Migration config whose lfs.track / notebooks settings to verify against.")
+@click.option(
+    "--config",
+    "config_file",
+    required=True,
+    type=click.Path(exists=True, path_type=Path),
+    help="Migration config whose lfs.track / notebooks settings to verify against.",
+)
 def verify(repo: Path, config_file: Path) -> None:
     """Verify REPO: no raw blob where LFS pointers are expected, no notebook outputs."""
     cfg = config_mod.load_config(config_file)
     failed = False
     lfs_result = verify_mod.find_raw_lfs_blobs(repo, cfg.lfs.track)
-    click.echo(f"LFS scan: {lfs_result.checked} matching blob(s) checked, "
-               f"{len(lfs_result.findings)} raw")
+    click.echo(
+        f"LFS scan: {lfs_result.checked} matching blob(s) checked, {len(lfs_result.findings)} raw"
+    )
     for f in lfs_result.findings:
         click.echo(f"  RAW BLOB: {f.path}  ({f.sha[:10]})")
     failed = failed or not lfs_result.ok
     if cfg.notebooks.strip_outputs:
         nb_result = verify_mod.find_notebooks_with_outputs(repo)
-        click.echo(f"notebook scan: {nb_result.checked} notebook blob(s) checked, "
-                   f"{len(nb_result.findings)} with outputs")
+        click.echo(
+            f"notebook scan: {nb_result.checked} notebook blob(s) checked, "
+            f"{len(nb_result.findings)} with outputs"
+        )
         for f in nb_result.findings:
             click.echo(f"  STILL HAS OUTPUTS: {f.path}  ({f.sha[:10]})")
         failed = failed or not nb_result.ok
@@ -108,8 +123,7 @@ def verify(repo: Path, config_file: Path) -> None:
 
 @main.command()
 @click.argument("repo", type=click.Path(exists=True, file_okay=False, path_type=Path))
-@click.option("-n", "top", default=30, show_default=True,
-              help="How many blobs to list.")
+@click.option("-n", "top", default=30, show_default=True, help="How many blobs to list.")
 def analyze(repo: Path, top: int) -> None:
     """List the largest blobs anywhere in REPO's history."""
     for blob in analyze_mod.largest_blobs(repo, top=top):
@@ -138,14 +152,20 @@ def diagnose(repo: Path, shas: "tuple[str, ...]") -> None:
         else:
             click.echo("  attributes: (needs git >= 2.40 for check-attr --source)")
         if prov.gitattributes_files:
-            click.echo("  .gitattributes files in that tree: "
-                       + ", ".join(prov.gitattributes_files))
+            click.echo(
+                "  .gitattributes files in that tree: " + ", ".join(prov.gitattributes_files)
+            )
 
 
 @main.command("force-convert")
 @click.argument("repo", type=click.Path(exists=True, file_okay=False, path_type=Path))
-@click.option("--track", "patterns", multiple=True, required=True,
-              help="Glob pattern of paths to convert (repeatable).")
+@click.option(
+    "--track",
+    "patterns",
+    multiple=True,
+    required=True,
+    help="Glob pattern of paths to convert (repeatable).",
+)
 @click.option("--yes", is_flag=True, help="Skip the confirmation prompt.")
 def force_convert(repo: Path, patterns: "tuple[str, ...]", yes: bool) -> None:
     """Force-convert raw blobs matching --track patterns into LFS pointers.
@@ -156,13 +176,14 @@ def force_convert(repo: Path, patterns: "tuple[str, ...]", yes: bool) -> None:
     if not raw.findings:
         click.echo("nothing to do — no matching raw blobs.")
         return
-    click.echo(f"{len(raw.findings)} raw blob(s) will be converted; "
-               f"this rewrites history in place.")
+    click.echo(
+        f"{len(raw.findings)} raw blob(s) will be converted; this rewrites history in place."
+    )
     if not yes and not click.confirm("Proceed?"):
         raise click.ClickException("aborted")
-    objdir = Path(gitutil.git_out(repo, "rev-parse",
-                                  "--absolute-git-dir")) / "lfs" / "objects"
+    objdir = Path(gitutil.git_out(repo, "rev-parse", "--absolute-git-dir")) / "lfs" / "objects"
     stats = filter_worker.run_filter(
-        repo, raw_ids=sorted({f.sha for f in raw.findings}), lfs_objdir=objdir)
+        repo, raw_ids=sorted({f.sha for f in raw.findings}), lfs_objdir=objdir
+    )
     repack_stage.repack(repo)
     click.echo(f"converted {stats['pointers_written']} blob version(s).")

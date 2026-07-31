@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from git_refit import verify
+
 from .fixture_repo import FixtureManifest
 
 

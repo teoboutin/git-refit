@@ -18,8 +18,8 @@ MINIMAL = '{"source": "src.git", "output": "out.git"}'
 
 def test_parse_size() -> None:
     assert config.parse_size("50K") == 50 * 1024
-    assert config.parse_size("10M") == 10 * 1024 ** 2
-    assert config.parse_size("1G") == 1024 ** 3
+    assert config.parse_size("10M") == 10 * 1024**2
+    assert config.parse_size("1G") == 1024**3
     assert config.parse_size("123") == 123
     with pytest.raises(ValueError):
         config.parse_size("big")
@@ -76,8 +76,10 @@ def test_example_config_loads() -> None:
 
 
 def test_committed_schema_is_current() -> None:
-    assert json.loads(SCHEMA_FILE.read_text()) == config.json_schema(), \
-        "schema/git-refit.schema.json is stale — regenerate with: git-refit schema -o schema/git-refit.schema.json"
+    assert json.loads(SCHEMA_FILE.read_text()) == config.json_schema(), (
+        "schema/git-refit.schema.json is stale — regenerate with: "
+        "git-refit schema -o schema/git-refit.schema.json"
+    )
 
 
 def test_schema_subcommand_prints_schema() -> None:

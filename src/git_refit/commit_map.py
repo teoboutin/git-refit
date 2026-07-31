@@ -28,8 +28,7 @@ def parse_filter_repo_map(path: Path) -> Dict[str, str]:
 def _parent_table(repo: Path, tips: Sequence[str]) -> Dict[str, List[str]]:
     if not tips:
         return {}
-    out = gitutil.run_git(repo, "rev-list", "--parents",
-                          *tips).stdout.decode()
+    out = gitutil.run_git(repo, "rev-list", "--parents", *tips).stdout.decode()
     table: Dict[str, List[str]] = {}
     for line in out.splitlines():
         shas = line.split()
@@ -37,8 +36,7 @@ def _parent_table(repo: Path, tips: Sequence[str]) -> Dict[str, List[str]]:
     return table
 
 
-def graph_map(repo: Path, old_refs: Dict[str, str],
-              new_refs: Dict[str, str]) -> Dict[str, str]:
+def graph_map(repo: Path, old_refs: Dict[str, str], new_refs: Dict[str, str]) -> Dict[str, str]:
     """old->new commit map across a topology-preserving rewrite.
 
     'git lfs migrate' keeps author, committer, message and parent structure,
@@ -49,15 +47,14 @@ def graph_map(repo: Path, old_refs: Dict[str, str],
     new_table = _parent_table(repo, list(new_refs.values()))
     mapping: Dict[str, str] = {}
     queue: List[Tuple[str, str]] = [
-        (old_sha, new_refs[name])
-        for name, old_sha in old_refs.items() if name in new_refs]
+        (old_sha, new_refs[name]) for name, old_sha in old_refs.items() if name in new_refs
+    ]
     while queue:
         old, new = queue.pop()
         if old in mapping:
             continue
         mapping[old] = new
-        for old_parent, new_parent in zip(old_table.get(old, []),
-                                          new_table.get(new, [])):
+        for old_parent, new_parent in zip(old_table.get(old, []), new_table.get(new, [])):
             queue.append((old_parent, new_parent))
     return mapping
 

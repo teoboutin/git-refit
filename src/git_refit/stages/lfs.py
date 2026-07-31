@@ -22,8 +22,7 @@ def migrate_lfs(repo: Path, patterns: Sequence[str]) -> LfsResult:
 
     # pass 1: pattern pass
     before = gitutil.snapshot_refs(repo)
-    gitutil.run_git(repo, "lfs", "migrate", "import", "--everything",
-                    f"--include={include}")
+    gitutil.run_git(repo, "lfs", "migrate", "import", "--everything", f"--include={include}")
     after = gitutil.snapshot_refs(repo)
     result.maps.append(commit_map.graph_map(repo, before, after))
 
@@ -40,14 +39,12 @@ def migrate_lfs(repo: Path, patterns: Sequence[str]) -> LfsResult:
     # directly: store the LFS object, replace the blob with a pointer.
     raw = verify.find_raw_lfs_blobs(repo, patterns)
     if raw.findings:
-        objdir = Path(gitutil.git_out(
-            repo, "rev-parse", "--absolute-git-dir")) / "lfs" / "objects"
+        objdir = Path(gitutil.git_out(repo, "rev-parse", "--absolute-git-dir")) / "lfs" / "objects"
         stats = filter_worker.run_filter(
-            repo, raw_ids=sorted({f.sha for f in raw.findings}),
-            lfs_objdir=objdir)
+            repo, raw_ids=sorted({f.sha for f in raw.findings}), lfs_objdir=objdir
+        )
         result.stragglers_converted = stats["pointers_written"]
-        result.maps.append(commit_map.parse_filter_repo_map(
-            commit_map.filter_repo_map_path(repo)))
+        result.maps.append(commit_map.parse_filter_repo_map(commit_map.filter_repo_map_path(repo)))
 
     out = gitutil.git_out(repo, "lfs", "ls-files", "--all")
     result.tracked_versions = len(out.splitlines()) if out else 0

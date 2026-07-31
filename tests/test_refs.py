@@ -5,6 +5,7 @@ from pathlib import Path
 
 from git_refit import gitutil
 from git_refit.stages import refs as refs_stage
+
 from .fixture_repo import FixtureManifest
 
 

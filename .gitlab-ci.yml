@@ -1,0 +1,21 @@
+stages:
+  - lint
+  - test
+
+default:
+  image: python:3.12
+
+lint:
+  stage: lint
+  script:
+    - pip install ruff
+    - ruff check .
+    - ruff format --check .
+
+test:
+  stage: test
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git-lfs
+    - pip install -e '.[dev]'
+  script:
+    - pytest -v

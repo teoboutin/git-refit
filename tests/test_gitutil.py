@@ -10,21 +10,31 @@ from git_refit import gitutil
 
 ENV = dict(
     os.environ,
-    GIT_AUTHOR_NAME="T", GIT_AUTHOR_EMAIL="t@t",
-    GIT_COMMITTER_NAME="T", GIT_COMMITTER_EMAIL="t@t",
+    GIT_AUTHOR_NAME="T",
+    GIT_AUTHOR_EMAIL="t@t",
+    GIT_COMMITTER_NAME="T",
+    GIT_COMMITTER_EMAIL="t@t",
 )
 
 
 def make_repo(tmp_path: Path) -> Path:
     repo = tmp_path / "r"
     repo.mkdir()
+
     def g(*args: str) -> None:
-        subprocess.run(["git", "-C", str(repo)] + list(args), check=True, env=ENV,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(
+            ["git", "-C", str(repo), *args],
+            check=True,
+            env=ENV,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
     g("init", "-b", "main")
     (repo / "a.txt").write_text("hello\n")
     (repo / "b.bin").write_bytes(b"\x00" * 500)
-    g("add", "."); g("commit", "-m", "one")
+    g("add", ".")
+    g("commit", "-m", "one")
     g("tag", "-a", "v1", "-m", "v1")
     return repo
 
@@ -51,7 +61,8 @@ def test_read_blob_and_pointer_detection(tmp_path: Path) -> None:
     assert gitutil.read_blob_prefix(repo, sha, 3) == b"hel"
     assert not gitutil.is_lfs_pointer(b"hello\n")
     assert gitutil.is_lfs_pointer(
-        b"version https://git-lfs.github.com/spec/v1\noid sha256:aa\nsize 1\n")
+        b"version https://git-lfs.github.com/spec/v1\noid sha256:aa\nsize 1\n"
+    )
 
 
 def test_snapshot_refs_peels_tags(tmp_path: Path) -> None:

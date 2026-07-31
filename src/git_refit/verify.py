@@ -41,8 +41,9 @@ def find_raw_lfs_blobs(repo: Path, patterns: Sequence[str]) -> VerifyResult:
             continue
         result.checked += 1
         if not gitutil.is_lfs_pointer(gitutil.read_blob_prefix(repo, blob.sha, 64)):
-            result.findings.append(Finding(
-                blob.sha, blob.path, "raw blob where an LFS pointer is expected"))
+            result.findings.append(
+                Finding(blob.sha, blob.path, "raw blob where an LFS pointer is expected")
+            )
     return result
 
 
@@ -54,6 +55,7 @@ def find_notebooks_with_outputs(repo: Path) -> VerifyResult:
             continue
         result.checked += 1
         if b'"output_type"' in gitutil.read_blob(repo, blob.sha):
-            result.findings.append(Finding(
-                blob.sha, blob.path, "notebook still contains cell outputs"))
+            result.findings.append(
+                Finding(blob.sha, blob.path, "notebook still contains cell outputs")
+            )
     return result

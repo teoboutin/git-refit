@@ -4,6 +4,7 @@ git-filter-repo as a library with these transforms as callbacks.
 The worker runs in its OWN process because git-filter-repo keeps process-global
 state and calls sys.exit/os.chdir; isolating it keeps the caller (and pytest)
 clean."""
+
 from __future__ import annotations
 
 import hashlib
@@ -29,8 +30,7 @@ def _nbstripout_cmd() -> str:
     return str(colocated) if colocated.exists() else "nbstripout"
 
 
-def strip_notebook_bytes(data: bytes,
-                         extra_keys: Sequence[str]) -> Optional[bytes]:
+def strip_notebook_bytes(data: bytes, extra_keys: Sequence[str]) -> Optional[bytes]:
     """nbstripout-cleaned bytes, or None if not a notebook / nbstripout failed.
 
     Pipes through the real nbstripout so cleaned history is byte-identical to
@@ -40,8 +40,7 @@ def strip_notebook_bytes(data: bytes,
     cmd = [_nbstripout_cmd()]
     if extra_keys:
         cmd += ["--extra-keys", " ".join(extra_keys)]
-    proc = subprocess.run(cmd, input=data, stdout=subprocess.PIPE,
-                          stderr=subprocess.DEVNULL)
+    proc = subprocess.run(cmd, input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     if proc.returncode != 0 or not proc.stdout.strip():
         return None
     return proc.stdout
@@ -62,8 +61,9 @@ def lfs_pointer_for(data: bytes, objdir: Path) -> bytes:
     obj_path = obj_dir / sha
     if not obj_path.exists():
         obj_path.write_bytes(data)
-    return (f"version https://git-lfs.github.com/spec/v1\n"
-            f"oid sha256:{sha}\nsize {len(data)}\n").encode()
+    return (
+        f"version https://git-lfs.github.com/spec/v1\noid sha256:{sha}\nsize {len(data)}\n"
+    ).encode()
 
 
 def build_args(job: dict) -> List[str]:
@@ -79,14 +79,17 @@ def build_args(job: dict) -> List[str]:
     return args
 
 
-def run_filter(repo: Path, *,
-               purge_paths: Sequence[str] = (),
-               purge_globs: Sequence[str] = (),
-               strip_blobs_bigger_than: Optional[int] = None,
-               strip_notebooks: bool = False,
-               notebook_extra_keys: Sequence[str] = (),
-               raw_ids: Sequence[str] = (),
-               lfs_objdir: Optional[Path] = None) -> dict:
+def run_filter(
+    repo: Path,
+    *,
+    purge_paths: Sequence[str] = (),
+    purge_globs: Sequence[str] = (),
+    strip_blobs_bigger_than: Optional[int] = None,
+    strip_notebooks: bool = False,
+    notebook_extra_keys: Sequence[str] = (),
+    raw_ids: Sequence[str] = (),
+    lfs_objdir: Optional[Path] = None,
+) -> dict:
     """Run git-filter-repo (as a library, in a worker process) on repo."""
     from . import gitutil
 
@@ -106,12 +109,10 @@ def run_filter(repo: Path, *,
         job_file = Path(tmp) / "job.json"
         job_file.write_text(json.dumps(job))
         proc = subprocess.run(
-            [sys.executable, "-m", "git_refit.filter_worker", str(job_file)],
-            capture_output=True)
+            [sys.executable, "-m", "git_refit.filter_worker", str(job_file)], capture_output=True
+        )
         if proc.returncode != 0:
-            raise gitutil.GitError(
-                "filter worker failed:\n" +
-                proc.stderr.decode(errors="replace"))
+            raise gitutil.GitError("filter worker failed:\n" + proc.stderr.decode(errors="replace"))
         return json.loads(stats_out.read_text())
 
 
@@ -120,8 +121,12 @@ def main(argv: Sequence[str]) -> None:
     os.chdir(job["repo"])
     import git_filter_repo as fr
 
-    stats = {"notebooks_seen": 0, "notebooks_stripped": 0,
-             "notebook_bytes_removed": 0, "pointers_written": 0}
+    stats = {
+        "notebooks_seen": 0,
+        "notebooks_stripped": 0,
+        "notebook_bytes_removed": 0,
+        "pointers_written": 0,
+    }
     extra_keys = job["notebook_extra_keys"]
     raw_ids = set(job["raw_ids"])
     objdir = Path(job["lfs_objdir"]) if job["lfs_objdir"] else None
@@ -140,8 +145,7 @@ def main(argv: Sequence[str]) -> None:
             blob.data = lfs_pointer_for(blob.data, objdir)
             stats["pointers_written"] += 1
 
-    fr_args = fr.FilteringOptions.parse_args(build_args(job),
-                                             error_on_empty=False)
+    fr_args = fr.FilteringOptions.parse_args(build_args(job), error_on_empty=False)
     fr.RepoFilter(fr_args, blob_callback=blob_callback).run()
     Path(job["stats_out"]).write_text(json.dumps(stats))
 
