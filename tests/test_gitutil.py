@@ -77,3 +77,13 @@ def test_object_stats(tmp_path: Path) -> None:
     repo = make_repo(tmp_path)
     stats = gitutil.object_stats(repo)
     assert stats["count"] >= 4  # 2 blobs + tree(s) + commit + tag
+
+
+def test_read_blobs_batch(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    blobs = {b.path: b.sha for b in gitutil.iter_blobs(repo)}
+    data = gitutil.read_blobs_batch(repo, [blobs["a.txt"], blobs["b.bin"], "0" * 40])
+    assert data[blobs["a.txt"]] == b"hello\n"
+    assert data[blobs["b.bin"]] == b"\x00" * 500  # binary content survives parsing
+    assert "0" * 40 not in data  # missing objects are omitted
+    assert gitutil.read_blobs_batch(repo, []) == {}

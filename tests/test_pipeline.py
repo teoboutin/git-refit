@@ -53,6 +53,13 @@ def test_end_to_end(fixture_repo: FixtureManifest) -> None:
     assert data["ok"] is True
     assert data["size_before"]["disk_bytes"] > 0
 
+    # clone_cost section: pack + LFS payload at the configured branch tip
+    cost = data["clone_cost"]
+    assert cost["pack_bytes"] > 0
+    main_cost = cost["branches"]["main"]
+    assert main_cost["lfs_files"] > 0
+    assert main_cost["clone_bytes"] == cost["pack_bytes"] + main_cost["lfs_bytes"]
+
 
 def test_refuses_existing_output(fixture_repo: FixtureManifest) -> None:
     m = fixture_repo
@@ -79,6 +86,7 @@ def test_run_cli_yes(fixture_repo: FixtureManifest, monkeypatch) -> None:
     result = CliRunner().invoke(main, ["run", str(cfg_file), "--yes"])
     assert result.exit_code == 0, result.output
     assert "re-clone" in result.output  # next-steps epilog printed
+    assert "Clone cost main:" in result.output
     # push sequence: LFS objects first, then refs with the pre-push hook
     # skipped (the hook silently re-scans all history on a --mirror push)
     assert "git lfs push --all" in result.output

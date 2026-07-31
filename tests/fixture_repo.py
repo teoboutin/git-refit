@@ -113,6 +113,7 @@ def config_dict(m: FixtureManifest) -> dict:
             "extra_keys": ["metadata.kernelspec", "metadata.language_info.version"],
         },
         "refs": {"prune": ["refs/tlpr"], "prune_nonstandard": True, "archive": True},
+        "report": {"clone_cost_branches": ["main"]},
     }
 
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Iterator, Optional
+from typing import Dict, Iterator, Optional, Sequence
 
 
 class GitError(RuntimeError):
@@ -84,6 +84,37 @@ def read_blob_prefix(repo: Path, sha: str, n: int = 256) -> bytes:
 
 def read_blob(repo: Path, sha: str) -> bytes:
     return run_git(repo, "cat-file", "blob", sha).stdout
+
+
+def read_blobs_batch(repo: Path, shas: Sequence[str]) -> Dict[str, bytes]:
+    """Read many blobs in a single 'git cat-file --batch' call.
+
+    Returns {sha: content} for existing blobs; missing objects are omitted,
+    non-blob objects are skipped. Content is parsed by byte offsets, so
+    binary payloads (including newlines) are handled correctly."""
+    if not shas:
+        return {}
+    proc = subprocess.run(
+        ["git", "-C", str(repo), "cat-file", "--batch"],
+        input=("\n".join(shas) + "\n").encode(),
+        capture_output=True,
+    )
+    out = proc.stdout
+    result: Dict[str, bytes] = {}
+    pos = 0
+    while pos < len(out):
+        newline = out.find(b"\n", pos)
+        if newline < 0:
+            break
+        header = out[pos:newline].decode(errors="replace").split()
+        pos = newline + 1
+        if len(header) == 3:  # "<sha> <type> <size>"
+            size = int(header[2])
+            if header[1] == "blob":
+                result[header[0]] = out[pos : pos + size]
+            pos += size + 1  # payload + trailing newline
+        # 2-token headers ("<sha> missing") carry no payload
+    return result
 
 
 LFS_POINTER_PREFIX = b"version https://git-lfs"

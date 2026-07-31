@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, List, Optional
 
-from . import commit_map, gitutil, verify
+from . import analyze, commit_map, gitutil, verify
 from .config import MigrationConfig
 from .stages import lfs as lfs_stage
 from .stages import refs as refs_stage
@@ -31,6 +31,7 @@ class MigrationReport:
     lfs: LfsResult
     verify_lfs: VerifyResult
     verify_notebooks: Optional[VerifyResult]
+    clone_cost: dict
 
     @property
     def ok(self) -> bool:
@@ -44,6 +45,7 @@ class MigrationReport:
             "output": str(self.output),
             "size_before": self.size_before,
             "size_after": self.size_after,
+            "clone_cost": self.clone_cost,
             "pruned_refs": self.pruned_refs,
             "rewrite_ran": self.rewrite.ran,
             "rewrite_stats": self.rewrite.stats,
@@ -105,6 +107,7 @@ def run_migration(
     log("Repacking …")
     repack_stage.repack(output)
     size_after = repack_stage.size_report(output)
+    cost = analyze.clone_cost(output, cfg.report.clone_cost_branches)
 
     log("Verifying …")
     verify_lfs = verify.find_raw_lfs_blobs(output, cfg.lfs.track)
@@ -122,6 +125,7 @@ def run_migration(
         lfs=lfs_result,
         verify_lfs=verify_lfs,
         verify_notebooks=verify_notebooks,
+        clone_cost=cost,
     )
     (artifacts / "report.json").write_text(json.dumps(report.to_json(), indent=2) + "\n")
     return report

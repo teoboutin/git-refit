@@ -106,6 +106,15 @@ class RefsConfig(_Model):
     )
 
 
+class ReportConfig(_Model):
+    clone_cost_branches: List[str] = Field(
+        default_factory=list,
+        description="Branches whose tip clone cost (git pack + LFS payload "
+        "at the tip) to include in report.json, e.g. ['master', 'next']. "
+        "Empty list reports just the default branch.",
+    )
+
+
 class MigrationConfig(_Model):
     source: str = Field(
         description="Repository to overhaul: URL or local path. "
@@ -119,6 +128,7 @@ class MigrationConfig(_Model):
     purge: PurgeConfig = Field(default_factory=PurgeConfig)
     notebooks: NotebooksConfig = Field(default_factory=NotebooksConfig)
     refs: RefsConfig = Field(default_factory=RefsConfig)
+    report: ReportConfig = Field(default_factory=ReportConfig)
 
 
 def load_config(path: Path) -> MigrationConfig:

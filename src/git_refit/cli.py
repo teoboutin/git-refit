@@ -49,6 +49,17 @@ def run(config_file: Path, yes: bool) -> None:
     click.echo(f"\nRewritten mirror: {report.output}")
     click.echo(f"Artifacts:        {report.artifacts}")
     click.echo(f"On-disk size:     {before} -> {after} bytes")
+    pack = report.clone_cost["pack_bytes"]
+    for ref, cost in report.clone_cost["branches"].items():
+        if cost is None:
+            click.echo(f"Clone cost {ref}: (branch not found)")
+            continue
+        click.echo(
+            f"Clone cost {ref}: {analyze_mod.human_size(pack)} pack "
+            f"+ {analyze_mod.human_size(cost['lfs_bytes'])} LFS at tip "
+            f"({cost['lfs_files']} objects) "
+            f"= {analyze_mod.human_size(cost['clone_bytes'])}"
+        )
     if not report.ok:
         click.echo(
             "\nVERIFICATION FAILED — do NOT publish this mirror. "

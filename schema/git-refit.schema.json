@@ -98,6 +98,21 @@
       },
       "title": "RefsConfig",
       "type": "object"
+    },
+    "ReportConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "clone_cost_branches": {
+          "description": "Branches whose tip clone cost (git pack + LFS payload at the tip) to include in report.json, e.g. ['master', 'next']. Empty list reports just the default branch.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Clone Cost Branches",
+          "type": "array"
+        }
+      },
+      "title": "ReportConfig",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -123,6 +138,9 @@
     },
     "refs": {
       "$ref": "#/$defs/RefsConfig"
+    },
+    "report": {
+      "$ref": "#/$defs/ReportConfig"
     }
   },
   "required": [
