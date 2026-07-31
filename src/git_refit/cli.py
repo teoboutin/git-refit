@@ -8,8 +8,11 @@ import click
 from . import __version__
 from . import analyze as analyze_mod
 from . import config as config_mod
+from . import diagnose as diagnose_mod
+from . import filter_worker, gitutil
 from . import pipeline as pipeline_mod
 from . import verify as verify_mod
+from .stages import repack as repack_stage
 
 
 @click.group()
@@ -111,3 +114,55 @@ def analyze(repo: Path, top: int) -> None:
     """List the largest blobs anywhere in REPO's history."""
     for blob in analyze_mod.largest_blobs(repo, top=top):
         click.echo(f"{analyze_mod.human_size(blob.size):>10}  {blob.path}")
+
+
+@main.command()
+@click.argument("repo", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.argument("shas", nargs=-1, required=True)
+def diagnose(repo: Path, shas: "tuple[str, ...]") -> None:
+    """Explain why the given blob SHAS were (or weren't) migrated to LFS."""
+    for sha_prefix in shas:
+        try:
+            prov = diagnose_mod.blob_provenance(repo, sha_prefix)
+        except Exception as exc:  # unknown object, ambiguous prefix, ...
+            click.echo(f"### {sha_prefix}: {exc}")
+            continue
+        click.echo(f"### blob {prov.sha}")
+        click.echo(f"  content: {'LFS pointer' if prov.is_pointer else 'RAW'}")
+        click.echo(f"  introduced by: {prov.commit or '?'}  path: {prov.path or '?'}")
+        click.echo(f"  reachable from {len(prov.reaching_refs)} ref(s):")
+        for ref in prov.reaching_refs[:25]:
+            click.echo(f"    {ref}")
+        if prov.attrs is not None:
+            click.echo(f"  attributes at that commit:\n    {prov.attrs}")
+        else:
+            click.echo("  attributes: (needs git >= 2.40 for check-attr --source)")
+        if prov.gitattributes_files:
+            click.echo("  .gitattributes files in that tree: "
+                       + ", ".join(prov.gitattributes_files))
+
+
+@main.command("force-convert")
+@click.argument("repo", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--track", "patterns", multiple=True, required=True,
+              help="Glob pattern of paths to convert (repeatable).")
+@click.option("--yes", is_flag=True, help="Skip the confirmation prompt.")
+def force_convert(repo: Path, patterns: "tuple[str, ...]", yes: bool) -> None:
+    """Force-convert raw blobs matching --track patterns into LFS pointers.
+
+    REWRITES HISTORY of REPO in place (also bakes in and removes any
+    refs/replace refs). Use to repair stragglers 'git lfs migrate' left raw."""
+    raw = verify_mod.find_raw_lfs_blobs(repo, list(patterns))
+    if not raw.findings:
+        click.echo("nothing to do — no matching raw blobs.")
+        return
+    click.echo(f"{len(raw.findings)} raw blob(s) will be converted; "
+               f"this rewrites history in place.")
+    if not yes and not click.confirm("Proceed?"):
+        raise click.ClickException("aborted")
+    objdir = Path(gitutil.git_out(repo, "rev-parse",
+                                  "--absolute-git-dir")) / "lfs" / "objects"
+    stats = filter_worker.run_filter(
+        repo, raw_ids=sorted({f.sha for f in raw.findings}), lfs_objdir=objdir)
+    repack_stage.repack(repo)
+    click.echo(f"converted {stats['pointers_written']} blob version(s).")
