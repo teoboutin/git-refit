@@ -1,0 +1,134 @@
+{
+  "$defs": {
+    "LfsConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "track": {
+          "description": "Glob patterns of paths to move into Git LFS, e.g. '*.gz'. CASE-SENSITIVE ('*.png' does not match photo.PNG). Empty list disables the LFS step.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Track",
+          "type": "array"
+        }
+      },
+      "title": "LfsConfig",
+      "type": "object"
+    },
+    "NotebooksConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "strip_outputs": {
+          "default": false,
+          "description": "Strip Jupyter notebook outputs/metadata from ALL history as if nbstripout had always been applied.",
+          "title": "Strip Outputs",
+          "type": "boolean"
+        },
+        "extra_keys": {
+          "description": "Extra metadata keys for nbstripout --extra-keys. MUST match the commit-time filter so cleaned history is byte-identical to what the live filter produces.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Extra Keys",
+          "type": "array"
+        }
+      },
+      "title": "NotebooksConfig",
+      "type": "object"
+    },
+    "PurgeConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "paths": {
+          "description": "Exact paths (or 'dir/' prefixes) to DELETE from history entirely. Removed, NOT moved to LFS.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Paths",
+          "type": "array"
+        },
+        "globs": {
+          "description": "Shell-style glob patterns to DELETE from history entirely ('*' does not cross '/'). Case-sensitive.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Globs",
+          "type": "array"
+        },
+        "blobs_bigger_than": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Also DELETE any blob larger than this (e.g. '50M'), blind to file type. null disables.",
+          "title": "Blobs Bigger Than"
+        }
+      },
+      "title": "PurgeConfig",
+      "type": "object"
+    },
+    "RefsConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "prune": {
+          "description": "Ref namespaces to delete before rewriting, e.g. 'refs/tlpr' (Tuleap pull-request refs). Commits reachable only from these are dropped from the rewrite.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Prune",
+          "type": "array"
+        },
+        "prune_nonstandard": {
+          "default": true,
+          "description": "Delete every ref outside refs/heads and refs/tags (refs/replace is baked into history instead). 'git lfs migrate --everything' does not traverse such refs, so keeping them leaves raw blobs behind.",
+          "title": "Prune Nonstandard",
+          "type": "boolean"
+        },
+        "archive": {
+          "default": true,
+          "description": "Before deleting pruned refs, archive them into pruned-refs.bundle in the artifacts directory.",
+          "title": "Archive",
+          "type": "boolean"
+        }
+      },
+      "title": "RefsConfig",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "description": "Repository to overhaul: URL or local path. Cloned with --mirror; the source itself is never touched.",
+      "title": "Source",
+      "type": "string"
+    },
+    "output": {
+      "description": "Directory name for the rewritten mirror. Must not exist. Artifacts land next to it in '<output>.artifacts/'.",
+      "title": "Output",
+      "type": "string"
+    },
+    "lfs": {
+      "$ref": "#/$defs/LfsConfig"
+    },
+    "purge": {
+      "$ref": "#/$defs/PurgeConfig"
+    },
+    "notebooks": {
+      "$ref": "#/$defs/NotebooksConfig"
+    },
+    "refs": {
+      "$ref": "#/$defs/RefsConfig"
+    }
+  },
+  "required": [
+    "source",
+    "output"
+  ],
+  "title": "git-refit migration config",
+  "type": "object"
+}

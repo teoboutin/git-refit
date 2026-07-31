@@ -1,0 +1,30 @@
+{
+  "$schema": "../schema/git-refit.schema.json",
+  // Repository to overhaul (URL or local path). It is mirror-cloned; the
+  // source itself is never modified, and nothing is ever pushed automatically.
+  "source": "ssh://git@example.org/myproject.git",
+  "output": "migrated-myproject.git",
+
+  "lfs": {
+    // CASE-SENSITIVE glob patterns — "*.png" does not match "photo.PNG".
+    "track": ["*.gz", "*.pdf", "*.png", "*.zip"]
+  },
+
+  "purge": {
+    "paths": ["docs/old_archive/", "data/huge_dump.bin"],
+    "globs": ["*.bak"],
+    "blobs_bigger_than": null // e.g. "50M" — blind to file type
+  },
+
+  "notebooks": {
+    "strip_outputs": true,
+    "extra_keys": ["metadata.kernelspec", "metadata.language_info.version"]
+  },
+
+  "refs": {
+    // e.g. Tuleap pull-request refs; archived to pruned-refs.bundle first
+    "prune": ["refs/tlpr"],
+    "prune_nonstandard": true,
+    "archive": true
+  }
+}
