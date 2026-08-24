@@ -19,6 +19,7 @@ def test_blob_provenance(fixture_repo: FixtureManifest) -> None:
     assert prov.sha == sha
     assert prov.objtype == "blob"
     assert not prov.is_pointer
+    assert not prov.is_symlink
     assert prov.path == m.raw_gz_paths[0]
     assert prov.commit is not None
     assert "refs/heads/main" in prov.reaching_refs
@@ -49,3 +50,19 @@ def test_force_convert_cli(fixture_repo: FixtureManifest) -> None:
     result = CliRunner().invoke(main, ["force-convert", str(work), "--track", "*.gz", "--yes"])
     assert result.exit_code == 0, result.output
     assert verify.find_raw_lfs_blobs(work, ["*.gz"]).ok
+
+
+def test_blob_provenance_flags_symlinks(fixture_repo: FixtureManifest) -> None:
+    """'Why is this .gz still raw?' — because it is a symlink."""
+    m = fixture_repo
+    prov = diagnose.blob_provenance(m.mirror, _blob_sha(m, m.symlink_path))
+    assert prov.is_symlink
+    assert prov.path == m.symlink_path
+    assert not prov.is_pointer
+
+
+def test_diagnose_cli_names_symlinks(fixture_repo: FixtureManifest) -> None:
+    m = fixture_repo
+    result = CliRunner().invoke(main, ["diagnose", str(m.mirror), _blob_sha(m, m.symlink_path)])
+    assert result.exit_code == 0
+    assert "symlink" in result.output

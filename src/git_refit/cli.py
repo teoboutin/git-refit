@@ -215,7 +215,11 @@ def diagnose(repo: Path, shas: "tuple[str, ...]") -> None:
             click.echo(f"### {sha_prefix}: {exc}")
             continue
         click.echo(f"### blob {prov.sha}")
-        click.echo(f"  content: {'LFS pointer' if prov.is_pointer else 'RAW'}")
+        if prov.is_symlink:
+            content = "symlink (blob holds the target path — git-lfs never converts these)"
+        else:
+            content = "LFS pointer" if prov.is_pointer else "RAW"
+        click.echo(f"  content: {content}")
         click.echo(f"  introduced by: {prov.commit or '?'}  path: {prov.path or '?'}")
         click.echo(f"  reachable from {len(prov.reaching_refs)} ref(s):")
         for ref in prov.reaching_refs[:25]:

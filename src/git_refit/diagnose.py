@@ -12,6 +12,7 @@ class Provenance:
     sha: str
     objtype: str
     is_pointer: bool
+    is_symlink: bool
     commit: Optional[str]
     path: Optional[str]
     reaching_refs: List[str]
@@ -29,6 +30,7 @@ def blob_provenance(repo: Path, sha_prefix: str) -> Provenance:
 
     commit: Optional[str] = None
     path: Optional[str] = None
+    is_symlink = False
     reaching_refs: List[str] = []
     attrs: Optional[str] = None
     gitattributes_files: List[str] = []
@@ -53,7 +55,11 @@ def blob_provenance(repo: Path, sha_prefix: str) -> Provenance:
         )
         for line in raw.splitlines():
             if "\t" in line:
-                path = line.split("\t", 1)[1]
+                meta, path = line.split("\t", 1)
+                # ':<srcmode> <dstmode> <srcsha> <dstsha> <status>' — mode
+                # 120000 means the blob is a symlink target, never LFS material
+                fields = meta.split()
+                is_symlink = len(fields) > 1 and fields[1] == "120000"
                 break
         reaching_refs = gitutil.git_out(
             repo, "for-each-ref", "--contains", commit, "--format=%(refname)"
@@ -82,6 +88,7 @@ def blob_provenance(repo: Path, sha_prefix: str) -> Provenance:
         sha=sha,
         objtype=objtype,
         is_pointer=is_pointer,
+        is_symlink=is_symlink,
         commit=commit,
         path=path,
         reaching_refs=reaching_refs,

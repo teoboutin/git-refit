@@ -12,6 +12,9 @@ from .fixture_repo import NOTEBOOK_WITH_OUTPUTS
 def test_looks_like_notebook() -> None:
     assert filter_worker.looks_like_notebook(NOTEBOOK_WITH_OUTPUTS)
     assert not filter_worker.looks_like_notebook(b"\x1f\x8bnot a notebook")
+    # a symlink blob is its target PATH; notebook detection must stay
+    # content-based, or symlinks named *.ipynb would be rewritten
+    assert not filter_worker.looks_like_notebook(b"../notebooks/analysis.ipynb")
 
 
 def test_strip_notebook_bytes_removes_outputs_and_is_idempotent() -> None:
