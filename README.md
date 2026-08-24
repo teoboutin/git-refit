@@ -54,6 +54,8 @@ takes effect in new shells. For zsh/fish, use click's built-in mechanism:
 ## Gotchas
 
 - LFS patterns are CASE-SENSITIVE: `*.png` does not match `photo.PNG`.
+- Symlinks whose path matches an LFS pattern are left alone (their blob is
+  the link target, not file content); `verify` does not flag them either.
 - A bare extension like `.gz` matches nothing; the config validator rejects it.
 - `notebooks.extra_keys` must match your commit-time nbstripout filter, or
   cleaned history won't be byte-identical to freshly-committed notebooks.
