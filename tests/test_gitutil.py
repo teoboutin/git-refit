@@ -87,3 +87,30 @@ def test_read_blobs_batch(tmp_path: Path) -> None:
     assert data[blobs["b.bin"]] == b"\x00" * 500  # binary content survives parsing
     assert "0" * 40 not in data  # missing objects are omitted
     assert gitutil.read_blobs_batch(repo, []) == {}
+
+
+def test_symlink_blob_shas(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    link_sha = (
+        subprocess.run(
+            ["git", "-C", str(repo), "hash-object", "-w", "--stdin"],
+            input=b"a.txt",
+            check=True,
+            capture_output=True,
+        )
+        .stdout.decode()
+        .strip()
+    )
+    for args in (
+        ("update-index", "--add", "--cacheinfo", f"120000,{link_sha},link.txt"),
+        ("commit", "-m", "link"),
+    ):
+        subprocess.run(
+            ["git", "-C", str(repo), *args], check=True, env=ENV, stdout=subprocess.DEVNULL
+        )
+
+    shas = gitutil.symlink_blob_shas(repo)
+
+    assert shas == {link_sha}
+    regular = {b.sha for b in gitutil.iter_blobs(repo) if b.path in ("a.txt", "b.bin")}
+    assert not (shas & regular)  # regular files are never reported

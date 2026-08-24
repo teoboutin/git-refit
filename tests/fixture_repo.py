@@ -5,6 +5,8 @@
 - a Jupyter notebook with outputs, in two historical versions
 - files to purge by exact path, by glob (case-sensitive), and by size
 - a case trap: img/photo.PNG while the config tracks only *.png
+- a symlink whose path matches an LFS pattern (data/mesh_link.gz), the shape
+  TRUST/TrioCFD use for mesh files: content is the target path, not file data
 - a merge commit and an annotated tag (graph + peeling coverage)
 - refs/tlpr/1/head holding a blob reachable from nowhere else
 - a refs/replace graft on the root commit
@@ -17,7 +19,7 @@ import os
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
 _ENV = dict(
     os.environ,
@@ -51,9 +53,9 @@ NOTEBOOK_WITH_OUTPUTS = json.dumps(
 ).encode()
 
 
-def _git(repo: Path, *args: str) -> str:
+def _git(repo: Path, *args: str, input: Optional[bytes] = None) -> str:
     proc = subprocess.run(
-        ["git", "-C", str(repo), *args], env=_ENV, capture_output=True, check=True
+        ["git", "-C", str(repo), *args], env=_ENV, input=input, capture_output=True, check=True
     )
     return proc.stdout.decode().strip()
 
@@ -80,6 +82,18 @@ def _commit_text(repo: Path, files: Dict[str, str], message: str) -> str:
     return _git(repo, "rev-parse", "HEAD")
 
 
+def _commit_symlinks(repo: Path, links: Dict[str, str], message: str) -> str:
+    """Commit symlinks (mode 120000) through the index, no worktree link needed.
+
+    Their blob content is the target PATH — pointer-ising such a blob mangles
+    the link, which is exactly what the LFS sweep must not do."""
+    for rel, target in links.items():
+        sha = _git(repo, "hash-object", "-w", "--stdin", input=target.encode())
+        _git(repo, "update-index", "--add", "--cacheinfo", f"120000,{sha},{rel}")
+    _git(repo, "commit", "-m", message)
+    return _git(repo, "rev-parse", "HEAD")
+
+
 @dataclass(frozen=True)
 class FixtureManifest:
     workdir: Path
@@ -91,6 +105,8 @@ class FixtureManifest:
     notebook_path: str = "analysis.ipynb"
     png_path: str = "img/logo.png"
     case_trap_path: str = "img/photo.PNG"
+    symlink_path: str = "data/mesh_link.gz"
+    symlink_target: str = "archive.gz"
     purged_path: str = "secrets/huge.log"
     purged_glob_victim: str = "trace.LOG"
     big_path: str = "big.bin"
@@ -145,6 +161,9 @@ def build_fixture(tmp_path: Path) -> FixtureManifest:
         },
         "binaries and friends",
     )
+
+    # symlink whose path matches an LFS pattern (*.gz)
+    _commit_symlinks(src, {"data/mesh_link.gz": "archive.gz"}, "mesh symlink")
 
     # second notebook version, still with outputs
     _commit_raw(

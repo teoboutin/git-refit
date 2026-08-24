@@ -29,3 +29,10 @@ def test_fixture_notebook_has_outputs(fixture_repo: FixtureManifest) -> None:
     nb_blobs = [b for b in gitutil.iter_blobs(m.mirror) if b.path == m.notebook_path]
     assert nb_blobs  # at least one version reachable
     assert b'"output_type"' in gitutil.read_blob(m.mirror, nb_blobs[0].sha)
+
+
+def test_fixture_symlink_matches_an_lfs_pattern(fixture_repo: FixtureManifest) -> None:
+    m = fixture_repo
+    mode, _, sha = gitutil.git_out(m.mirror, "ls-tree", "main", "--", m.symlink_path).split()[:3]
+    assert mode == "120000"
+    assert gitutil.read_blob(m.mirror, sha) == m.symlink_target.encode()

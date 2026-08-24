@@ -35,3 +35,11 @@ def test_notebook_scan_on_unmigrated_fixture(fixture_repo: FixtureManifest) -> N
     assert not result.ok
     assert all(f.path == fixture_repo.notebook_path for f in result.findings)
     assert result.checked >= 2  # two historical notebook versions
+
+
+def test_raw_lfs_scan_ignores_symlinks(fixture_repo: FixtureManifest) -> None:
+    """A symlink's blob holds a target path, not file content: git-lfs never
+    converts one, so it must not be reported as a straggler either."""
+    m = fixture_repo
+    result = verify.find_raw_lfs_blobs(m.mirror, ["*.gz", "*.png"])
+    assert m.symlink_path not in {f.path for f in result.findings}

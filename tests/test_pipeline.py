@@ -38,6 +38,11 @@ def test_end_to_end(fixture_repo: FixtureManifest) -> None:
     assert m.tlpr_gz_path not in paths  # pruned with refs/tlpr
     assert m.case_trap_path in paths  # untracked case-trap survives raw
 
+    # symlinks matching an LFS pattern keep their target, not a pointer
+    mode, _, sha = gitutil.git_out(out, "ls-tree", "main", "--", m.symlink_path).split()[:3]
+    assert mode == "120000"
+    assert gitutil.read_blob(out, sha) == m.symlink_target.encode()
+
     # pruned refs: gone from the repo, archived in the bundle
     assert m.tlpr_ref not in gitutil.git_out(out, "for-each-ref", "--format=%(refname)")
     bundle_heads = gitutil.git_out(None, "bundle", "list-heads", str(art / "pruned-refs.bundle"))

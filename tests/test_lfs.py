@@ -58,3 +58,14 @@ def test_straggler_force_convert(fixture_repo: FixtureManifest) -> None:
     stats = filter_worker.run_filter(work, raw_ids=[f.sha for f in raw.findings], lfs_objdir=objdir)
     assert stats["pointers_written"] >= len({f.sha for f in raw.findings})
     assert verify.find_raw_lfs_blobs(work, ["*.gz"]).ok
+
+
+def test_migrate_lfs_leaves_symlinks_intact(fixture_repo: FixtureManifest) -> None:
+    m = fixture_repo
+    work = _prepared_mirror(m, "symlinkwork.git")
+
+    lfs_stage.migrate_lfs(work, PATTERNS)
+
+    mode, _, sha = gitutil.git_out(work, "ls-tree", "main", "--", m.symlink_path).split()[:3]
+    assert mode == "120000"
+    assert gitutil.read_blob(work, sha) == m.symlink_target.encode()
